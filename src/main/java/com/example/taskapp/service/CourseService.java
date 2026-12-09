@@ -3,6 +3,8 @@ package com.example.taskapp.service;
 import com.example.taskapp.mapper.CourseMapper;
 import com.example.taskapp.model.CourseSummary;
 import com.example.taskapp.model.CourseDetail;
+import com.example.taskapp.model.AdminCourseSummary;
+import com.example.taskapp.model.CourseForm;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -22,5 +24,13 @@ public class CourseService {
 
     public CourseDetail findPublicCourseById(Long id) {
         return courseMapper.findPublicCourseById(id);
+    }
+
+    public List<AdminCourseSummary> findAllCourses() {
+        return courseMapper.findAllCourses();
+    }
+
+    public void saveDraft(CourseForm form) {
+        courseMapper.insertDraft(form);
     }
 }

@@ -19,4 +19,15 @@
         WHERE id = #{id}
           AND publication_status = 'PUBLIC'
     </select>
+    <select id="findAllCourses"
+            resultType="com.example.taskapp.model.AdminCourseSummary">
+        SELECT id, title, publication_status
+        FROM courses
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <insert id="insertDraft" parameterType="com.example.taskapp.model.CourseForm">
+        INSERT INTO courses (title, summary, tools_and_materials, cutting_instructions, publication_status)
+        VALUES (#{title}, #{summary}, #{toolsAndMaterials}, #{cuttingInstructions}, 'PRIVATE')
+    </insert>
 </mapper>

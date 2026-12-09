@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>新規講座登録 | KAWATELIER</title>
+</head>
+<body>
+    <main>
+        <h1>新規講座登録</h1>
+        <p th:if="${saveError != null}" th:text="${saveError}" role="alert">保存できませんでした。</p>
+        <form th:action="@{/admin/courses}" th:object="${courseForm}" method="post">
+            <div>
+                <label for="title">講座名（必須）</label>
+                <input type="text" th:field="*{title}" required
+                       th:attr="aria-invalid=${#fields.hasErrors('title')},aria-describedby=${#fields.hasErrors('title') ? 'title-error' : null}">
+                <p id="title-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}" role="alert">講座名を入力してください。</p>
+            </div>
+            <div>
+                <label for="summary">概要（任意）</label>
+                <textarea th:field="*{summary}" rows="4"></textarea>
+            </div>
+            <div>
+                <label for="toolsAndMaterials">道具と材料（任意）</label>
+                <textarea th:field="*{toolsAndMaterials}" rows="4"></textarea>
+            </div>
+            <div>
+                <label for="cuttingInstructions">裁断工程の説明（任意）</label>
+                <textarea th:field="*{cuttingInstructions}" rows="6"></textarea>
+            </div>
+            <button type="submit">下書き保存</button>
+            <a th:href="@{/admin/courses}">キャンセル</a>
+        </form>
+    </main>
+</body>
+</html>

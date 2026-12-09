@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>講座管理 | KAWATELIER</title>
+</head>
+<body>
+    <main>
+        <h1>講座管理</h1>
+        <p><a th:href="@{/admin/courses/new}">新規登録</a></p>
+        <div th:if="${loadError != null}" role="alert">
+            <p th:text="${loadError}">一覧を取得できませんでした。</p>
+            <p><a th:href="@{/admin/courses}">再試行</a></p>
+        </div>
+        <div th:unless="${loadError != null}">
+            <p th:if="${#lists.isEmpty(courses)}">登録済みの講座はありません</p>
+            <table th:unless="${#lists.isEmpty(courses)}">
+                <thead><tr><th scope="col">講座名</th><th scope="col">公開状態</th></tr></thead>
+                <tbody>
+                    <tr th:each="course : ${courses}">
+                        <td th:text="${course.title}">講座名</td>
+                        <td th:text="${course.publicationStatus == 'PUBLIC' ? '公開中' : '非公開'}">非公開</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</body>
+</html>
