@@ -1,5 +1,8 @@
 package com.example.taskapp.model;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 public class CourseForm {
 
     private String title = "";
@@ -15,4 +18,31 @@ public class CourseForm {
     public void setToolsAndMaterials(String toolsAndMaterials) { this.toolsAndMaterials = toolsAndMaterials; }
     public String getCuttingInstructions() { return cuttingInstructions; }
     public void setCuttingInstructions(String cuttingInstructions) { this.cuttingInstructions = cuttingInstructions; }
+
+    public static CourseForm from(CourseDetail course) {
+        CourseForm form = new CourseForm();
+        form.setTitle(course.getTitle());
+        form.setSummary(course.getSummary());
+        form.setToolsAndMaterials(course.getToolsAndMaterials());
+        form.setCuttingInstructions(course.getCuttingInstructions());
+        return form;
+    }
+
+    public Map<String, String> validateRequiredFields(boolean publicCourse) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        require(errors, "title", title, "講座名");
+        if (publicCourse) {
+            require(errors, "summary", summary, "概要");
+            require(errors, "toolsAndMaterials", toolsAndMaterials, "道具と材料");
+            require(errors, "cuttingInstructions", cuttingInstructions, "裁断工程の説明");
+        }
+        return errors;
+    }
+
+    private static void require(Map<String, String> errors, String field, String value, String label) {
+        if (value == null || value.codePoints()
+                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c))) {
+            errors.put(field, label + "を入力してください。");
+        }
+    }
 }

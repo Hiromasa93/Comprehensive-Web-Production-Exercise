@@ -5,7 +5,10 @@ import com.example.taskapp.model.CourseSummary;
 import com.example.taskapp.model.CourseDetail;
 import com.example.taskapp.model.AdminCourseSummary;
 import com.example.taskapp.model.CourseForm;
+import com.example.taskapp.model.AdminCourseDetail;
+import com.example.taskapp.model.CourseUpdateResult;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -32,5 +35,27 @@ public class CourseService {
 
     public void saveDraft(CourseForm form) {
         courseMapper.insertDraft(form);
+    }
+
+    public AdminCourseDetail findCourseForEdit(Long id) {
+        AdminCourseDetail course = courseMapper.findCourseById(id);
+        if (course == null) {
+            throw new CourseNotFoundException();
+        }
+        return course;
+    }
+
+    @Transactional
+    public CourseUpdateResult updateCourse(Long id, CourseForm form) {
+        AdminCourseDetail course = courseMapper.findCourseByIdForUpdate(id);
+        if (course == null) {
+            throw new CourseNotFoundException();
+        }
+        String status = course.getPublicationStatus();
+        var errors = form.validateRequiredFields("PUBLIC".equals(status));
+        if (errors.isEmpty()) {
+            courseMapper.updateCourse(id, form);
+        }
+        return new CourseUpdateResult(status, errors);
     }
 }

@@ -4,6 +4,7 @@ import com.example.taskapp.model.CourseSummary;
 import com.example.taskapp.model.CourseDetail;
 import com.example.taskapp.model.AdminCourseSummary;
 import com.example.taskapp.model.CourseForm;
+import com.example.taskapp.model.AdminCourseDetail;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -19,4 +20,10 @@ public interface CourseMapper {
     List<AdminCourseSummary> findAllCourses();
 
     int insertDraft(CourseForm form);
+
+    AdminCourseDetail findCourseById(@Param("id") Long id);
+
+    AdminCourseDetail findCourseByIdForUpdate(@Param("id") Long id);
+
+    int updateCourse(@Param("id") Long id, @Param("form") CourseForm form);
 }

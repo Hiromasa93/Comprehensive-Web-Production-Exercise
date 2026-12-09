@@ -18,7 +18,7 @@
                 <thead><tr><th scope="col">講座名</th><th scope="col">公開状態</th></tr></thead>
                 <tbody>
                     <tr th:each="course : ${courses}">
-                        <td th:text="${course.title}">講座名</td>
+                        <td><a th:href="@{/admin/courses/{id}/edit(id=${course.id})}" th:text="${course.title}">講座名</a></td>
                         <td th:text="${course.publicationStatus == 'PUBLIC' ? '公開中' : '非公開'}">非公開</td>
                     </tr>
                 </tbody>

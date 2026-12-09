@@ -30,4 +30,30 @@
         INSERT INTO courses (title, summary, tools_and_materials, cutting_instructions, publication_status)
         VALUES (#{title}, #{summary}, #{toolsAndMaterials}, #{cuttingInstructions}, 'PRIVATE')
     </insert>
+    <sql id="adminCourseColumns">
+        title, summary, tools_and_materials, cutting_instructions, publication_status
+    </sql>
+
+    <select id="findCourseById" resultType="com.example.taskapp.model.AdminCourseDetail">
+        SELECT <include refid="adminCourseColumns"/>
+        FROM courses
+        WHERE id = #{id}
+    </select>
+
+    <select id="findCourseByIdForUpdate" resultType="com.example.taskapp.model.AdminCourseDetail">
+        SELECT <include refid="adminCourseColumns"/>
+        FROM courses
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <update id="updateCourse">
+        UPDATE courses
+        SET title = #{form.title},
+            summary = #{form.summary},
+            tools_and_materials = #{form.toolsAndMaterials},
+            cutting_instructions = #{form.cuttingInstructions},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
 </mapper>
