@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <title>公開講座一覧 | KAWATELIER</title>
+</head>
+
+<body>
+    <main>
+        <h1>公開講座一覧</h1>
+
+        <p th:if="${#lists.isEmpty(courses)}">公開中の講座はありません。</p>
+
+        <ul th:unless="${#lists.isEmpty(courses)}">
+            <li th:each="course : ${courses}">
+                <h2><a th:href="@{/courses/{id}(id=${course.id})}" th:text="${course.title}">講座名</a></h2>
+                <p th:text="${course.summary}">概要</p>
+            </li>
+        </ul>
+    </main>
+</body>
+
+</html>
