@@ -31,7 +31,7 @@ public class AdminCourseController {
 
     @InitBinder("courseForm")
     public void bindCourseForm(WebDataBinder binder) {
-        binder.setAllowedFields("title", "summary", "toolsAndMaterials", "cuttingInstructions");
+        binder.setAllowedFields("title", "summary", "toolsAndMaterials", "cuttingInstructions", "publicationStatus");
     }
 
     @GetMapping

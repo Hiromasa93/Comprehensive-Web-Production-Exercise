@@ -1,0 +1,118 @@
+/* Shared layout only: keep screen-specific tables, cards and forms unchanged. */
+.site-layout {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: #FAF8F3;
+    color: #2D251F;
+}
+
+/* The 1200px content width excludes the outer gutters. */
+.site-container {
+    width: calc(100% - 64px);
+    max-width: 1200px;
+    margin-inline: auto;
+}
+
+.site-header,
+.site-footer {
+    font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.site-header {
+    border-bottom: 1px solid #E8DECE;
+}
+
+.site-header__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    padding-block: 20px;
+}
+
+.site-brand {
+    color: #74462E;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-decoration: none;
+}
+
+.site-nav__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.site-nav__link {
+    display: inline-block;
+    padding-block: 8px;
+    color: #2D251F;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+}
+
+.site-layout a:focus-visible {
+    outline: 3px solid #355648;
+    outline-offset: 4px;
+}
+
+.site-main {
+    flex: 1;
+    padding-block: 32px;
+}
+
+.site-footer {
+    background-color: #E8DECE;
+}
+
+.site-footer__inner {
+    padding-block: 32px;
+}
+
+.site-footer__brand {
+    margin: 0 0 16px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+.site-footer__notice {
+    font-size: 0.875rem;
+}
+
+.site-footer__notice p {
+    margin: 0;
+}
+
+@media (max-width: 1023px) {
+    .site-container {
+        width: calc(100% - 48px);
+    }
+}
+
+@media (max-width: 640px) {
+    .site-container {
+        width: calc(100% - 32px);
+    }
+
+    .site-header__inner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding-block: 16px;
+    }
+
+    .site-main,
+    .site-footer__inner {
+        padding-block: 24px;
+    }
+}

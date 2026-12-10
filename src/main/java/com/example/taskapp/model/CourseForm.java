@@ -9,6 +9,7 @@ public class CourseForm {
     private String summary = "";
     private String toolsAndMaterials = "";
     private String cuttingInstructions = "";
+    private String publicationStatus;
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
@@ -19,12 +20,16 @@ public class CourseForm {
     public String getCuttingInstructions() { return cuttingInstructions; }
     public void setCuttingInstructions(String cuttingInstructions) { this.cuttingInstructions = cuttingInstructions; }
 
-    public static CourseForm from(CourseDetail course) {
+    public String getPublicationStatus() { return publicationStatus; }
+    public void setPublicationStatus(String publicationStatus) { this.publicationStatus = publicationStatus; }
+
+    public static CourseForm from(AdminCourseDetail course) {
         CourseForm form = new CourseForm();
         form.setTitle(course.getTitle());
         form.setSummary(course.getSummary());
         form.setToolsAndMaterials(course.getToolsAndMaterials());
         form.setCuttingInstructions(course.getCuttingInstructions());
+        form.setPublicationStatus(course.getPublicationStatus());
         return form;
     }
 

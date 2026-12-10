@@ -52,7 +52,11 @@ public class CourseService {
             throw new CourseNotFoundException();
         }
         String status = course.getPublicationStatus();
-        var errors = form.validateRequiredFields("PUBLIC".equals(status));
+        String requestedStatus = form.getPublicationStatus();
+        var errors = form.validateRequiredFields("PUBLIC".equals(requestedStatus));
+        if (!"PUBLIC".equals(requestedStatus) && !"PRIVATE".equals(requestedStatus)) {
+            errors.put("publicationStatus", "公開状態を選択してください。");
+        }
         if (errors.isEmpty()) {
             courseMapper.updateCourse(id, form);
         }

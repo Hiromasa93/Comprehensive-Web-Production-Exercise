@@ -2,12 +2,15 @@
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <th:block th:replace="~{fragments/layout :: resources}"></th:block>
     <title>講座が見つかりません | KAWATELIER</title>
 </head>
-<body>
-    <main>
+<body class="site-layout">
+    <header th:replace="~{fragments/layout :: header(false)}"></header>
+    <main class="site-container site-main">
         <h1>講座が見つかりません</h1>
         <p><a th:href="@{/courses}">公開講座一覧に戻る</a></p>
     </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

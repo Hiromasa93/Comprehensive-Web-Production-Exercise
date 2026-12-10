@@ -2,10 +2,12 @@
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <th:block th:replace="~{fragments/layout :: resources}"></th:block>
     <title>新規講座登録 | KAWATELIER</title>
 </head>
-<body>
-    <main>
+<body class="site-layout">
+    <header th:replace="~{fragments/layout :: header(true)}"></header>
+    <main class="site-container site-main">
         <h1>新規講座登録</h1>
         <p th:if="${saveError != null}" th:text="${saveError}" role="alert">保存できませんでした。</p>
         <form th:action="@{/admin/courses}" th:object="${courseForm}" method="post">
@@ -31,5 +33,6 @@
             <a th:href="@{/admin/courses}">キャンセル</a>
         </form>
     </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

@@ -3,11 +3,13 @@
 
 <head>
     <meta charset="UTF-8">
+    <th:block th:replace="~{fragments/layout :: resources}"></th:block>
     <title>公開講座一覧 | KAWATELIER</title>
 </head>
 
-<body>
-    <main>
+<body class="site-layout">
+    <header th:replace="~{fragments/layout :: header(false)}"></header>
+    <main class="site-container site-main">
         <h1>公開講座一覧</h1>
 
         <p th:if="${#lists.isEmpty(courses)}">公開中の講座はありません。</p>
@@ -19,6 +21,7 @@
             </li>
         </ul>
     </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 
 </html>
