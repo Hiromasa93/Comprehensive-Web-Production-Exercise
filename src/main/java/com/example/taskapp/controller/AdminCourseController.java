@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/admin/courses")
@@ -80,7 +82,7 @@ public class AdminCourseController {
         return "admin/courses/edit";
     }
 
-    @PatchMapping("/{id}")
+    @PatchMapping(value = "/{id}", params = "!action")
     public String updateCourse(@PathVariable("id") Long id,
                                @ModelAttribute("courseForm") CourseForm form,
                                BindingResult bindingResult, Model model) {
@@ -97,6 +99,34 @@ public class AdminCourseController {
             model.addAttribute("saveError", "保存できませんでした。時間をおいて再試行してください。");
             return "admin/courses/edit";
         }
+        return "redirect:/admin/courses/" + id + "/edit";
+    }
+
+    @PatchMapping(value = "/{id}", params = "action=publication")
+    public String changePublicationStatus(@PathVariable("id") Long id,
+                                         @RequestParam("targetPublicationStatus") String targetStatus,
+                                         @ModelAttribute("courseForm") CourseForm form,
+                                         BindingResult bindingResult, Model model,
+                                         RedirectAttributes redirectAttributes) {
+        model.addAttribute("courseId", id);
+        try {
+            // Keep a known state available if the transactional update fails.
+            model.addAttribute("publicationStatus", courseService.findCourseForEdit(id).getPublicationStatus());
+            var result = courseService.changePublicationStatus(id, targetStatus, form);
+            model.addAttribute("publicationStatus", result.publicationStatus());
+            result.fieldErrors().forEach((field, message) ->
+                    bindingResult.rejectValue(field, "required", message));
+            if (result.errorMessage() != null) {
+                model.addAttribute("saveError", result.errorMessage());
+                return "admin/courses/edit";
+            }
+        } catch (DataAccessException exception) {
+            form.setPublicationStatus((String) model.getAttribute("publicationStatus"));
+            model.addAttribute("saveError", "公開状態を変更できませんでした。時間をおいて再試行してください。");
+            return "admin/courses/edit";
+        }
+        redirectAttributes.addFlashAttribute("publicationMessage",
+                "PUBLIC".equals(targetStatus) ? "講座を公開しました。" : "講座を非公開にしました。");
         return "redirect:/admin/courses/" + id + "/edit";
     }
 

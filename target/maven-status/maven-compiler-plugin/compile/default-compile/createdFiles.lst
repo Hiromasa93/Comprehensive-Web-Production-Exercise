@@ -1,2 +1,3 @@
 com\example\taskapp\TaskappApplication.class
 com\example\taskapp\DatabaseConnectionCheck.class
+com\example\taskapp\model\CoursePublicationResult.class

@@ -3,34 +3,38 @@
 <head>
     <meta charset="UTF-8">
     <th:block th:replace="~{fragments/layout :: resources}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/admin-courses-form.css}">
     <title>新規講座登録 | KAWATELIER</title>
 </head>
 <body class="site-layout">
     <header th:replace="~{fragments/layout :: header(true)}"></header>
-    <main class="site-container site-main">
+    <main class="site-container site-main admin-course-form-page">
         <h1>新規講座登録</h1>
-        <p th:if="${saveError != null}" th:text="${saveError}" role="alert">保存できませんでした。</p>
-        <form th:action="@{/admin/courses}" th:object="${courseForm}" method="post">
-            <div>
+        <p id="course-form-help" class="admin-course-form__help">下書き保存には講座名が必須です。公開時は講座名・概要・道具と材料・裁断工程の4項目が必須になります。</p>
+        <p class="admin-course-form__notice" th:if="${saveError != null}" th:text="${saveError}" role="alert">保存できませんでした。</p>
+        <form class="admin-course-form" th:action="@{/admin/courses}" th:object="${courseForm}" method="post" aria-describedby="course-form-help">
+            <div class="admin-course-form__field">
                 <label for="title">講座名（必須）</label>
                 <input type="text" th:field="*{title}" required
                        th:attr="aria-invalid=${#fields.hasErrors('title')},aria-describedby=${#fields.hasErrors('title') ? 'title-error' : null}">
-                <p id="title-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}" role="alert">講座名を入力してください。</p>
+                <p id="title-error" class="admin-course-form__error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}" role="alert">講座名を入力してください。</p>
             </div>
-            <div>
+            <div class="admin-course-form__field">
                 <label for="summary">概要（任意）</label>
                 <textarea th:field="*{summary}" rows="4"></textarea>
             </div>
-            <div>
+            <div class="admin-course-form__field">
                 <label for="toolsAndMaterials">道具と材料（任意）</label>
                 <textarea th:field="*{toolsAndMaterials}" rows="4"></textarea>
             </div>
-            <div>
+            <div class="admin-course-form__field">
                 <label for="cuttingInstructions">裁断工程の説明（任意）</label>
                 <textarea th:field="*{cuttingInstructions}" rows="6"></textarea>
             </div>
-            <button type="submit">下書き保存</button>
-            <a th:href="@{/admin/courses}">キャンセル</a>
+            <div class="admin-course-form__actions">
+                <button class="admin-course-form__save" type="submit">下書き保存</button>
+                <a class="admin-course-form__secondary" th:href="@{/admin/courses}">キャンセル</a>
+            </div>
         </form>
     </main>
     <footer th:replace="~{fragments/layout :: footer}"></footer>

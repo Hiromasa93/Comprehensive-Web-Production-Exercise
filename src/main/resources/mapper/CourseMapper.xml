@@ -53,7 +53,13 @@
             summary = #{form.summary},
             tools_and_materials = #{form.toolsAndMaterials},
             cutting_instructions = #{form.cuttingInstructions},
-            publication_status = #{form.publicationStatus},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <update id="updatePublicationStatus">
+        UPDATE courses
+        SET publication_status = #{publicationStatus},
             updated_at = CURRENT_TIMESTAMP
         WHERE id = #{id}
     </update>

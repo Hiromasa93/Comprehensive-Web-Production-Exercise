@@ -3,73 +3,62 @@
 <head>
     <meta charset="UTF-8">
     <th:block th:replace="~{fragments/layout :: resources}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/admin-courses-form.css}">
     <title>登録内容の確認・編集 | KAWATELIER</title>
 </head>
 <body class="site-layout">
     <header th:replace="~{fragments/layout :: header(true)}"></header>
-    <main class="site-container site-main">
+    <main class="site-container site-main admin-course-form-page">
         <h1>登録内容の確認・編集</h1>
-        <div th:if="${loadError != null}" role="alert">
+        <div class="admin-course-form__notice" th:if="${loadError != null}" role="alert">
             <p th:text="${loadError}">講座を取得できませんでした。</p>
             <p><a th:href="@{/admin/courses/{id}/edit(id=${courseId})}">再試行</a></p>
         </div>
-        <p th:if="${saveError != null}" th:text="${saveError}" role="alert">保存できませんでした。</p>
+        <p class="admin-course-form__notice" th:if="${saveError != null}" th:text="${saveError}" role="alert">保存できませんでした。</p>
+        <p class="admin-course-form__notice" th:if="${publicationMessage != null}" th:text="${publicationMessage}" role="status">公開状態を変更しました。</p>
         <div th:if="${courseForm != null}">
-            <p>現在の公開状態：<span th:text="${publicationStatus == null ? '取得できません' : (publicationStatus == 'PUBLIC' ? '公開中' : '非公開')}">非公開</span></p>
-            <form th:action="@{/admin/courses/{id}(id=${courseId})}" th:object="${courseForm}" method="post">
+            <p id="course-form-help" class="admin-course-form__help">公開中の講座の保存は4項目が必須、非公開の講座の保存は講座名のみ必須です。内容の保存では公開状態は変わりません。公開する前に変更を保存するか、取り消してください。</p>
+            <form id="course-edit-form" class="admin-course-form" th:action="@{/admin/courses/{id}(id=${courseId})}" th:object="${courseForm}" method="post" aria-describedby="course-form-help">
                 <input type="hidden" name="_method" value="PATCH">
-                <div>
-                    <label for="publicationStatus">公開状態（必須）</label>
-                    <select th:field="*{publicationStatus}" required
-                            th:attr="aria-invalid=${#fields.hasErrors('publicationStatus')},aria-describedby=${#fields.hasErrors('publicationStatus') ? 'publication-status-error' : null}">
-                        <option value="PRIVATE">非公開</option>
-                        <option value="PUBLIC">公開</option>
-                    </select>
-                    <p id="publication-status-error" th:if="${#fields.hasErrors('publicationStatus')}" th:errors="*{publicationStatus}" role="alert">公開状態を選択してください。</p>
-                </div>
-                <div>
+                <input type="hidden" th:field="*{publicationStatus}">
+                <input type="hidden" name="targetPublicationStatus" th:value="${publicationStatus == 'PUBLIC' ? 'PRIVATE' : 'PUBLIC'}">
+                <div class="admin-course-form__field">
                     <label for="title">講座名（必須）</label>
                     <input type="text" th:field="*{title}" required
                            th:attr="aria-invalid=${#fields.hasErrors('title')},aria-describedby=${#fields.hasErrors('title') ? 'title-error' : null}">
-                    <p id="title-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}" role="alert">講座名を入力してください。</p>
+                    <p id="title-error" class="admin-course-form__error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}" role="alert">講座名を入力してください。</p>
                 </div>
-                <div>
+                <div class="admin-course-form__field">
                     <label for="summary" data-public-required="概要" th:text="${courseForm.publicationStatus == 'PUBLIC' ? '概要（必須）' : '概要（任意）'}">概要</label>
                     <textarea th:field="*{summary}" rows="4" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
                               th:attr="aria-invalid=${#fields.hasErrors('summary')},aria-describedby=${#fields.hasErrors('summary') ? 'summary-error' : null}"></textarea>
-                    <p id="summary-error" th:if="${#fields.hasErrors('summary')}" th:errors="*{summary}" role="alert">概要を入力してください。</p>
+                    <p id="summary-error" class="admin-course-form__error" th:if="${#fields.hasErrors('summary')}" th:errors="*{summary}" role="alert">概要を入力してください。</p>
                 </div>
-                <div>
+                <div class="admin-course-form__field">
                     <label for="toolsAndMaterials" data-public-required="道具と材料" th:text="${courseForm.publicationStatus == 'PUBLIC' ? '道具と材料（必須）' : '道具と材料（任意）'}">道具と材料</label>
                     <textarea th:field="*{toolsAndMaterials}" rows="4" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
                               th:attr="aria-invalid=${#fields.hasErrors('toolsAndMaterials')},aria-describedby=${#fields.hasErrors('toolsAndMaterials') ? 'tools-error' : null}"></textarea>
-                    <p id="tools-error" th:if="${#fields.hasErrors('toolsAndMaterials')}" th:errors="*{toolsAndMaterials}" role="alert">道具と材料を入力してください。</p>
+                    <p id="tools-error" class="admin-course-form__error" th:if="${#fields.hasErrors('toolsAndMaterials')}" th:errors="*{toolsAndMaterials}" role="alert">道具と材料を入力してください。</p>
                 </div>
-                <div>
+                <div class="admin-course-form__field">
                     <label for="cuttingInstructions" data-public-required="裁断工程の説明" th:text="${courseForm.publicationStatus == 'PUBLIC' ? '裁断工程の説明（必須）' : '裁断工程の説明（任意）'}">裁断工程の説明</label>
                     <textarea th:field="*{cuttingInstructions}" rows="6" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
                               th:attr="aria-invalid=${#fields.hasErrors('cuttingInstructions')},aria-describedby=${#fields.hasErrors('cuttingInstructions') ? 'cutting-error' : null}"></textarea>
-                    <p id="cutting-error" th:if="${#fields.hasErrors('cuttingInstructions')}" th:errors="*{cuttingInstructions}" role="alert">裁断工程の説明を入力してください。</p>
+                    <p id="cutting-error" class="admin-course-form__error" th:if="${#fields.hasErrors('cuttingInstructions')}" th:errors="*{cuttingInstructions}" role="alert">裁断工程の説明を入力してください。</p>
                 </div>
-                <button type="submit">保存</button>
+                <div class="admin-course-form__actions">
+                    <button class="admin-course-form__save" type="submit">保存</button>
+                    <a class="admin-course-form__secondary" th:href="@{/admin/courses/{id}/edit(id=${courseId})}">変更を取り消す</a>
+                </div>
             </form>
+            <p class="admin-course-form__status">現在の公開状態：<span th:text="${publicationStatus == null ? '取得できません' : (publicationStatus == 'PUBLIC' ? '公開中' : '非公開')}">非公開</span></p>
+            <div class="admin-course-form__actions" th:if="${publicationStatus == 'PUBLIC' or publicationStatus == 'PRIVATE'}">
+                <button class="admin-course-form__save" type="submit" form="course-edit-form" name="action" value="publication" formnovalidate
+                        th:text="${publicationStatus == 'PUBLIC' ? '非公開にする' : '公開する'}">公開する</button>
+            </div>
         </div>
-        <p><a th:href="@{/admin/courses}">管理側の講座一覧に戻る</a></p>
+        <p class="admin-course-form__back"><a class="admin-course-form__secondary" th:href="@{/admin/courses}">管理側の講座一覧に戻る</a></p>
     </main>
     <footer th:replace="~{fragments/layout :: footer}"></footer>
-    <script>
-        const publicationStatus = document.getElementById('publicationStatus');
-        if (publicationStatus) {
-            const updateRequiredFields = () => {
-                const isPublic = publicationStatus.value === 'PUBLIC';
-                document.querySelectorAll('[data-public-required]').forEach(label => {
-                    label.textContent = label.dataset.publicRequired + (isPublic ? '（必須）' : '（任意）');
-                    document.getElementById(label.htmlFor).required = isPublic;
-                });
-            };
-            publicationStatus.addEventListener('change', updateRequiredFields);
-            updateRequiredFields();
-        }
-    </script>
 </body>
 </html>

@@ -26,4 +26,6 @@ public interface CourseMapper {
     AdminCourseDetail findCourseByIdForUpdate(@Param("id") Long id);
 
     int updateCourse(@Param("id") Long id, @Param("form") CourseForm form);
+
+    int updatePublicationStatus(@Param("id") Long id, @Param("publicationStatus") String publicationStatus);
 }
