@@ -4,20 +4,23 @@
 <head>
     <meta charset="UTF-8">
     <th:block th:replace="~{fragments/layout :: resources}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/courses-list.css}">
     <title>公開講座一覧 | KAWATELIER</title>
 </head>
 
 <body class="site-layout">
     <header th:replace="~{fragments/layout :: header(false)}"></header>
-    <main class="site-container site-main">
+    <main class="site-container site-main courses-list">
         <h1>公開講座一覧</h1>
 
-        <p th:if="${#lists.isEmpty(courses)}">公開中の講座はありません。</p>
+        <p class="courses-list__empty" th:if="${#lists.isEmpty(courses)}">公開中の講座はありません。</p>
 
-        <ul th:unless="${#lists.isEmpty(courses)}">
-            <li th:each="course : ${courses}">
-                <h2><a th:href="@{/courses/{id}(id=${course.id})}" th:text="${course.title}">講座名</a></h2>
-                <p th:text="${course.summary}">概要</p>
+        <ul class="courses-list__grid" th:unless="${#lists.isEmpty(courses)}">
+            <li class="course-card" th:each="course : ${courses}">
+                <h2 class="course-card__title" th:text="${course.title}">講座名</h2>
+                <p class="course-card__summary" th:text="${course.summary}">概要</p>
+                <a class="course-card__link" th:href="@{/courses/{id}(id=${course.id})}"
+                   th:attr="aria-label=${course.title + 'の講座詳細を見る'}">講座詳細を見る</a>
             </li>
         </ul>
     </main>

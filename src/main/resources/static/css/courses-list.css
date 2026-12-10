@@ -1,0 +1,84 @@
+.courses-list {
+    font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.courses-list > h1 {
+    margin: 0 0 24px;
+    font-size: 1.75rem;
+    line-height: 1.5;
+}
+
+.courses-list__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.course-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid #E8DECE;
+    border-radius: 14px;
+    background-color: #FFFFFF;
+}
+
+.course-card__title {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.5;
+}
+
+.course-card__summary {
+    margin: 0;
+}
+
+.course-card__link {
+    display: block;
+    margin-top: auto;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background-color: #74462E;
+    color: #FFFFFF;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    text-underline-offset: 0.25em;
+}
+
+.course-card__link:hover {
+    background-color: #603923;
+    text-decoration: underline;
+}
+
+.course-card__link:focus-visible {
+    outline: 3px solid #355648;
+    outline-offset: 4px;
+}
+
+.courses-list__empty {
+    margin: 0;
+    padding: 20px;
+    border: 1px solid #E8DECE;
+    border-radius: 14px;
+    background-color: #FFFFFF;
+}
+
+@media (width > 640px) {
+    .courses-list__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .courses-list__grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
