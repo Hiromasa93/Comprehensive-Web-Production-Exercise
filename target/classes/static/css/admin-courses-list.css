@@ -1,0 +1,127 @@
+.admin-courses-list {
+    font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.admin-courses-list > h1 {
+    margin: 0 0 24px;
+    font-size: 1.75rem;
+    line-height: 1.5;
+}
+
+.admin-courses-list__actions {
+    margin: 0 0 24px;
+}
+
+.admin-courses-list__primary {
+    display: inline-block;
+    padding: 10px 20px;
+    border-radius: 8px;
+    background-color: #355648;
+    color: #FFFFFF;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.admin-courses-list__primary:hover {
+    background-color: #284236;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+}
+
+.admin-courses-list__notice {
+    margin: 0;
+    padding: 20px;
+    border: 1px solid #E8DECE;
+    border-radius: 14px;
+    background-color: #FFFFFF;
+}
+
+.admin-courses-list__notice p {
+    margin: 0;
+}
+
+.admin-courses-list__notice p + p {
+    margin-top: 12px;
+}
+
+.admin-courses-list__notice a {
+    display: inline-block;
+    padding-block: 8px;
+    color: #355648;
+    text-underline-offset: 0.25em;
+}
+
+.admin-courses-list__table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid #E8DECE;
+    border-radius: 14px;
+}
+
+.admin-courses-list__table-scroll:focus-visible {
+    outline: 3px solid #355648;
+    outline-offset: 4px;
+}
+
+.admin-courses-table {
+    width: 100%;
+    min-width: 600px;
+    border-spacing: 0;
+    table-layout: fixed;
+    text-align: left;
+}
+
+.admin-courses-table th,
+.admin-courses-table td {
+    padding: 16px 20px;
+    vertical-align: middle;
+}
+
+.admin-courses-table th {
+    background-color: #E8DECE;
+    font-weight: 700;
+}
+
+.admin-courses-table tbody tr:nth-child(odd) {
+    background-color: #FFFFFF;
+}
+
+.admin-courses-table tbody tr:nth-child(even) {
+    background-color: #F3EEE5;
+}
+
+.admin-courses-table__status {
+    width: 7rem;
+    text-align: center;
+}
+
+.admin-courses-table__edit {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+    padding-block: 8px;
+    color: #355648;
+    text-decoration: none;
+}
+
+.admin-courses-table__title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.admin-courses-table__operation {
+    flex-shrink: 0;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+}
+
+.admin-courses-table__edit:hover .admin-courses-table__title {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+}
