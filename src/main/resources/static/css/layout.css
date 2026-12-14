@@ -15,6 +15,7 @@
     margin-inline: auto;
 }
 
+.coming-soon,
 .site-header,
 .site-footer {
     font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
@@ -65,6 +66,17 @@
     outline-offset: 4px;
 }
 
+.site-header--public .site-nav__link {
+    min-height: 44px;
+    box-sizing: border-box;
+}
+
+.coming-soon h1 {
+    font: 700 2.5rem/1.35 "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+    letter-spacing: 0.04em;
+    margin: 0 0 12px;
+}
+
 .site-main {
     flex: 1;
     padding-block: 32px;
@@ -100,6 +112,24 @@
 }
 
 @media (max-width: 640px) {
+    .site-header--public .site-nav {
+        width: 100%;
+    }
+
+    .site-header--public .site-nav__list {
+        justify-content: space-between;
+        gap: 0 8px;
+        font-size: 0.875rem;
+    }
+
+    .site-header--public .site-nav__link {
+        padding-block: 10px;
+    }
+
+    .coming-soon h1 {
+        font-size: 2rem;
+    }
+
     .site-container {
         width: calc(100% - 32px);
     }

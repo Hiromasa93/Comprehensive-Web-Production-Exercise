@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <th:block th:replace="~{fragments/layout :: resources}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/home.css}">
+    <title>KAWATELIER | レザークラフトのオンライン教室</title>
+</head>
+
+<body class="site-layout home-page">
+    <header th:replace="~{fragments/layout :: header(false)}"></header>
+    <main class="home">
+        <section class="site-container home__hero">
+            <div>
+                <h1>自宅で始める、<br>はじめての<br>レザークラフト</h1>
+                <p>道具の準備から革の裁断まで、<br>順を追って学べます。</p>
+                <a class="home__courses" th:href="@{/courses}">公開講座一覧を見る</a>
+            </div>
+            <img th:src="@{/images/home/cutting.png}" width="549" height="508" alt="定規に沿って革を裁断する手元">
+        </section>
+
+        <section class="home__services">
+            <div class="site-container">
+                <h2>サービス紹介</h2>
+                <ul class="home__steps">
+                    <li>
+                        <span class="home__icon home__icon--tools" aria-hidden="true"></span>
+                        <h3>道具・材料を準備する</h3>
+                    </li>
+                    <li>
+                        <span class="home__icon home__icon--cut" aria-hidden="true"></span>
+                        <h3>裁断の手順を確認する</h3>
+                    </li>
+                    <li>
+                        <span class="home__icon home__icon--sample" aria-hidden="true"></span>
+                        <h3>見本と照らし合わせる</h3>
+                        <span class="home__pending">準備中</span>
+                    </li>
+                </ul>
+                <a class="home__guide" th:href="@{/getting-started}">はじめての方へ</a>
+            </div>
+        </section>
+
+        <section class="site-container home__lesson">
+            <div>
+                <h2>初回講座で扱うこと</h2>
+                <p>道具・材料の準備から裁断まで</p>
+                <p>見本写真で形と枚数を確認 <span class="home__pending">準備中</span></p>
+            </div>
+            <img th:src="@{/images/home/parts.png}" width="487" height="286" loading="lazy" alt="裁断した革パーツ5枚を並べた見本">
+        </section>
+
+        <section class="home__start">
+            <div class="site-container">
+                <h2><span>道具・材料の準備から</span><span>始めましょう</span></h2>
+                <a class="home__courses" th:href="@{/courses}">公開講座一覧を見る</a>
+            </div>
+        </section>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+
+</html>

@@ -9,7 +9,7 @@
 <body>
     <header th:fragment="header(admin)" class="site-header" th:classappend="${admin} ? 'site-header--admin' : 'site-header--public'">
         <div class="site-container site-header__inner">
-            <a class="site-brand" th:href="${admin} ? @{/admin/courses} : @{/courses}">KAWATELIER</a>
+            <a class="site-brand" th:href="${admin} ? @{/admin/courses} : @{/}">KAWATELIER</a>
             <nav th:replace="~{fragments/layout :: navigation(${admin})}"></nav>
         </div>
     </header>
@@ -18,7 +18,9 @@
         <ul class="site-nav__list">
             <li th:if="${admin}"><a class="site-nav__link" th:href="@{/admin/courses}">講座一覧</a></li>
             <li th:if="${admin}"><a class="site-nav__link" th:href="@{/admin/courses/new}">新規講座登録</a></li>
+            <li th:unless="${admin}"><a class="site-nav__link" th:href="@{/getting-started}">はじめての方へ</a></li>
             <li th:unless="${admin}"><a class="site-nav__link" th:href="@{/courses}">公開講座一覧</a></li>
+            <li th:unless="${admin}"><a class="site-nav__link" th:href="@{/faq}">よくある質問</a></li>
         </ul>
     </nav>
 

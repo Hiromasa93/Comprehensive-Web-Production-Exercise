@@ -1,0 +1,227 @@
+.home {
+    --gap: 32px;
+    --section-space: 40px;
+    font: 1rem/1.8 "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+}
+
+.home :is(h1, h2, h3, p) {
+    margin: 0;
+}
+
+.home :is(h1, h2, h3) {
+    font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+    text-wrap: balance;
+}
+
+.home h1 {
+    font-size: 2.5rem;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+}
+
+.home h2 {
+    font-size: 1.75rem;
+    line-height: 1.45;
+    letter-spacing: 0.03em;
+}
+
+.home h3 {
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.home__hero,
+.home__lesson {
+    display: grid;
+    grid-template-columns: 46fr 54fr;
+    align-items: center;
+    gap: var(--gap);
+}
+
+.home__hero img,
+.home__lesson img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 24px;
+}
+
+.home__hero p,
+.home__lesson p {
+    margin-top: 12px;
+}
+
+.home__courses {
+    display: inline-block;
+    box-sizing: border-box;
+    width: min(100%, 320px);
+    margin-top: 24px;
+    padding: 16px 20px;
+    border-radius: 14px;
+    background-color: #74462E;
+    color: #FFFFFF;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+}
+
+.home__courses:hover {
+    background-color: #5C3724;
+}
+
+.home .home__courses:focus-visible {
+    outline-offset: 3px;
+}
+
+.home__services,
+.home__start {
+    padding-block: var(--section-space);
+    text-align: center;
+}
+
+.home__services {
+    border-block: 1px solid #E8DECE;
+}
+
+.home__steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    margin: 32px 0 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.home__steps li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 28px 16px;
+    border: 1px solid #CDBFAF;
+    border-radius: 14px;
+}
+
+.home__icon {
+    width: 80px;
+    height: 80px;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+/* The clasp sits over the case, with the handle behind it. */
+.home__icon--tools {
+    background-image: url("../images/home/clasp.svg"), url("../images/home/case.svg"), url("../images/home/handle.svg");
+    background-size: 11.55%, 88.8%, 28.8%;
+    background-position: center 54%, center 65%, center 16.7%;
+}
+
+.home__icon--cut {
+    background-image: url("../images/home/knife.svg");
+    background-size: 80%;
+}
+
+.home__icon--sample {
+    background-image: url("../images/home/front.svg"), url("../images/home/rear.svg");
+    background-size: 82%;
+    background-position: 29% 38%, 71% 62%;
+}
+
+.home__pending {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 14px;
+    background-color: #E8DECE;
+    color: #64584E;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.home__guide {
+    display: inline-block;
+    padding-block: 8px;
+    color: #74462E;
+    text-underline-offset: 0.25em;
+}
+
+.home__lesson {
+    grid-template-columns: 48fr 52fr;
+    padding-block: var(--section-space);
+}
+
+.home__start {
+    background-color: #E8DECE;
+}
+
+.home__start h2 span {
+    display: inline-block;
+}
+
+.home-page .site-footer {
+    flex: 1;
+    background-color: #FAF8F3;
+    text-align: center;
+    border-top: 1px solid #CDBFAF;
+}
+
+@media (max-width: 1023px) {
+    .home {
+        --gap: 24px;
+        --section-space: 32px;
+    }
+
+    .home__hero {
+        padding-block: var(--gap);
+    }
+
+    .home__steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .home {
+        --gap: 16px;
+        --section-space: 24px;
+    }
+
+    .home h1 {
+        font-size: 2rem;
+    }
+
+    .home h2 {
+        font-size: 1.5rem;
+    }
+
+    .home h3 {
+        font-size: 1.25rem;
+    }
+
+    .home__hero,
+    .home__steps,
+    .home__lesson {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .home__hero,
+    .home__lesson {
+        gap: 24px;
+    }
+
+    .home__courses {
+        width: 100%;
+    }
+
+    .home__steps {
+        margin-top: 24px;
+    }
+
+    .home__steps li {
+        padding: 20px;
+    }
+}
