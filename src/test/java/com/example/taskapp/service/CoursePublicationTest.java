@@ -129,25 +129,21 @@ class CoursePublicationTest {
         }
     }
 
-    @Test void unsavedChangesInEachFieldAreBlockedAndRetained() {
-        for (String currentStatus : List.of("PRIVATE", "PUBLIC")) {
-            jdbc.update("UPDATE courses SET publication_status=? WHERE id=1", currentStatus);
-            var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
-            String targetStatus = "PRIVATE".equals(currentStatus) ? "PUBLIC" : "PRIVATE";
-            for (String field : List.of("title", "summary", "toolsAndMaterials", "cuttingInstructions")) {
-                var form = saved(1);
-                switch (field) {
-                    case "title" -> form.setTitle("未保存");
-                    case "summary" -> form.setSummary("未保存");
-                    case "toolsAndMaterials" -> form.setToolsAndMaterials("未保存");
-                    case "cuttingInstructions" -> form.setCuttingInstructions("未保存");
-                }
-                var result = service.changePublicationStatus(1L, targetStatus, form);
-                assertEquals("先に保存するか、変更を取り消してください", result.errorMessage());
-                assertEquals(currentStatus, status(1));
-                assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
-                assertEquals("未保存", new org.springframework.beans.BeanWrapperImpl(form).getPropertyValue(field));
+    @Test void publishingBlocksAndRetainsUnsavedChangesInEachField() {
+        var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+        for (String field : List.of("title", "summary", "toolsAndMaterials", "cuttingInstructions")) {
+            var form = saved(1);
+            switch (field) {
+                case "title" -> form.setTitle("未保存");
+                case "summary" -> form.setSummary("未保存");
+                case "toolsAndMaterials" -> form.setToolsAndMaterials("未保存");
+                case "cuttingInstructions" -> form.setCuttingInstructions("未保存");
             }
+            var result = service.changePublicationStatus(1L, "PUBLIC", form);
+            assertEquals("先に保存するか、変更を取り消してください", result.errorMessage());
+            assertEquals("PRIVATE", status(1));
+            assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            assertEquals("未保存", new org.springframework.beans.BeanWrapperImpl(form).getPropertyValue(field));
         }
         // Posted complete content must not repair missing saved fields during publication.
         var form = saved(2);
@@ -330,25 +326,20 @@ class CoursePublicationTest {
             values.put("targetPublicationStatus", "PRIVATE");
             values.put("publicationStatus", "PUBLIC");
             var beforeUnpublish = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
-            for (String field : List.of("title", "summary", "toolsAndMaterials", "cuttingInstructions")) {
-                var unsaved = new LinkedHashMap<>(values);
-                unsaved.put(field, "未保存の" + field);
-                var blocked = post(client, base + "/admin/courses/1", unsaved);
-                assertEquals(200, blocked.statusCode());
-                assertTrue(blocked.body().contains("先に保存するか、変更を取り消してください"));
-                assertTrue(blocked.body().contains("未保存の" + field));
-                assertTrue(blocked.body().contains("<span>公開中</span>"));
-                assertTrue(blocked.body().contains("非公開にする</button>"));
-                assertEquals("PUBLIC", status(1));
-                assertEquals(beforeUnpublish, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
-                assertEquals(200, get(client, base + "/courses/1").statusCode());
-            }
+            values.put("title", "");
+            values.put("summary", "未保存の概要");
+            values.put("toolsAndMaterials", "未保存の道具");
+            values.put("cuttingInstructions", "未保存の裁断工程");
             assertEquals(302, post(client, base + "/admin/courses/1", values).statusCode());
             var afterUnpublish = get(client, base + "/admin/courses/1/edit");
             assertTrue(afterUnpublish.body().contains("講座を非公開にしました。"));
             assertTrue(afterUnpublish.body().contains("公開する</button>"));
             assertEquals("PRIVATE", status(1));
-            assertEquals("講座", saved(1).getTitle());
+            var after = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            for (String column : List.of("TITLE", "SUMMARY", "TOOLS_AND_MATERIALS", "CUTTING_INSTRUCTIONS")) {
+                assertEquals(beforeUnpublish.get(column), after.get(column), column);
+            }
+            assertFalse(afterUnpublish.body().contains("未保存の概要"));
             assertFalse(get(client, base + "/courses").body().contains("href=\"/courses/1\""));
             var hiddenDetail = get(client, base + "/courses/1");
             assertEquals(404, hiddenDetail.statusCode());

@@ -90,13 +90,13 @@ public class CourseService {
         if (!"PUBLIC".equals(targetStatus) && !"PRIVATE".equals(targetStatus)) {
             return new CoursePublicationResult(currentStatus, Map.of(), "公開状態の変更先が正しくありません。");
         }
-        if (!sameText(saved.getTitle(), submitted.getTitle())
-                || !sameText(saved.getSummary(), submitted.getSummary())
-                || !sameText(saved.getToolsAndMaterials(), submitted.getToolsAndMaterials())
-                || !sameText(saved.getCuttingInstructions(), submitted.getCuttingInstructions())) {
-            return new CoursePublicationResult(currentStatus, Map.of(), "先に保存するか、変更を取り消してください");
-        }
         if ("PUBLIC".equals(targetStatus)) {
+            if (!sameText(saved.getTitle(), submitted.getTitle())
+                    || !sameText(saved.getSummary(), submitted.getSummary())
+                    || !sameText(saved.getToolsAndMaterials(), submitted.getToolsAndMaterials())
+                    || !sameText(saved.getCuttingInstructions(), submitted.getCuttingInstructions())) {
+                return new CoursePublicationResult(currentStatus, Map.of(), "先に保存するか、変更を取り消してください");
+            }
             var errors = CourseForm.from(saved).validateRequiredFields(true);
             if (!errors.isEmpty()) {
                 return new CoursePublicationResult(currentStatus, errors, "公開に必要な項目が不足しています。該当欄を入力して保存してください。");

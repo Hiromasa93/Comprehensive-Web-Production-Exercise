@@ -45,16 +45,15 @@ docker compose ps
 
 ### 3. Java アプリの起動
 
-Docker Compose が読み込む `.env` は、Java アプリには自動で渡されません。
-PowerShell で `.env` と同じパスワードを指定してから起動してください。
+プロジェクトのルートで起動すると、Java アプリも `.env` を読み込みます。
+Spring Boot はこのファイルを properties 形式で読むため、`TASKAPP_DB_PASSWORD` は引用符で囲まずに記入してください。
+環境変数 `TASKAPP_DB_PASSWORD` が設定されている場合は、その値が優先されます。
 
 ```powershell
-$env:TASKAPP_DB_PASSWORD = 'ここに .env と同じパスワードを指定'
 .\mvnw.cmd spring-boot:run
 ```
 
-VS Code の「Run Java」を使う場合も、Java プロセスに同じ `TASKAPP_DB_PASSWORD` を渡してください。
-例えば Windows のユーザー環境変数に設定して VS Code を再起動する方法があります。
+VS Code の「Run Java」でも、プロジェクトのルートを作業ディレクトリにしてください。
 JDK は `pom.xml` に合わせて Java 21 を使用します。
 起動後、`http://localhost:8080/courses` または `http://localhost:8080/admin/courses` を開きます。
 
