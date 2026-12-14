@@ -28,4 +28,6 @@ public interface CourseMapper {
     int updateCourse(@Param("id") Long id, @Param("form") CourseForm form);
 
     int updatePublicationStatus(@Param("id") Long id, @Param("publicationStatus") String publicationStatus);
+
+    int deletePrivateCourse(@Param("id") Long id);
 }

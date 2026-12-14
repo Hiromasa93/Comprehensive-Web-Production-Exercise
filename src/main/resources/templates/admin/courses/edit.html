@@ -55,7 +55,19 @@
             <div class="admin-course-form__actions" th:if="${publicationStatus == 'PUBLIC' or publicationStatus == 'PRIVATE'}">
                 <button class="admin-course-form__save" type="submit" form="course-edit-form" name="action" value="publication" formnovalidate
                         th:text="${publicationStatus == 'PUBLIC' ? '非公開にする' : '公開する'}">公開する</button>
+                <button th:if="${publicationStatus == 'PRIVATE'}" class="admin-course-form__delete" type="button"
+                        aria-haspopup="dialog" onclick="document.getElementById('delete-course').showModal()">削除</button>
             </div>
+            <dialog th:if="${publicationStatus == 'PRIVATE'}" id="delete-course" class="admin-course-form__notice-dialog"
+                    aria-labelledby="delete-heading" aria-describedby="delete-description">
+                <h2 id="delete-heading">講座の削除</h2>
+                <p id="delete-description">「<strong th:text="${savedTitle}">講座名</strong>」を削除しますか？<br>削除すると元に戻せません。</p>
+                <form class="admin-course-form__actions" th:action="@{/admin/courses/{id}(id=${courseId})}" method="post">
+                    <input type="hidden" name="_method" value="DELETE">
+                    <button class="admin-course-form__secondary" type="button" autofocus onclick="this.closest('dialog').close()">キャンセル</button>
+                    <button class="admin-course-form__delete" type="submit">削除する</button>
+                </form>
+            </dialog>
         </div>
         <p class="admin-course-form__back"><a class="admin-course-form__secondary" th:href="@{/admin/courses}">管理側の講座一覧に戻る</a></p>
     </main>

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.InitBinder;
@@ -75,6 +76,7 @@ public class AdminCourseController {
         try {
             var course = courseService.findCourseForEdit(id);
             model.addAttribute("courseForm", CourseForm.from(course));
+            model.addAttribute("savedTitle", course.getTitle());
             model.addAttribute("publicationStatus", course.getPublicationStatus());
         } catch (DataAccessException exception) {
             model.addAttribute("loadError", "講座を取得できませんでした。時間をおいて再試行してください。");
@@ -89,6 +91,7 @@ public class AdminCourseController {
         model.addAttribute("courseId", id);
         try {
             var result = courseService.updateCourse(id, form);
+            model.addAttribute("savedTitle", result.savedTitle());
             model.addAttribute("publicationStatus", result.publicationStatus());
             result.fieldErrors().forEach((field, message) ->
                     bindingResult.rejectValue(field, "required", message));
@@ -111,7 +114,9 @@ public class AdminCourseController {
         model.addAttribute("courseId", id);
         try {
             // Keep a known state available if the transactional update fails.
-            model.addAttribute("publicationStatus", courseService.findCourseForEdit(id).getPublicationStatus());
+            var course = courseService.findCourseForEdit(id);
+            model.addAttribute("savedTitle", course.getTitle());
+            model.addAttribute("publicationStatus", course.getPublicationStatus());
             var result = courseService.changePublicationStatus(id, targetStatus, form);
             model.addAttribute("publicationStatus", result.publicationStatus());
             result.fieldErrors().forEach((field, message) ->
@@ -128,6 +133,25 @@ public class AdminCourseController {
         redirectAttributes.addFlashAttribute("publicationMessage",
                 "PUBLIC".equals(targetStatus) ? "講座を公開しました。" : "講座を非公開にしました。");
         return "redirect:/admin/courses/" + id + "/edit";
+    }
+
+    @DeleteMapping("/{id}")
+    public String deleteCourse(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+        String failure = "講座を削除できませんでした。時間をおいて再試行してください。";
+        try {
+            switch (courseService.deleteCourse(id)) {
+                case DELETED -> redirectAttributes.addFlashAttribute("deleteMessage", "講座を削除しました。");
+                case NOT_FOUND -> redirectAttributes.addFlashAttribute("deleteError", "削除対象の講座が見つかりません。");
+                case PUBLIC -> {
+                    redirectAttributes.addFlashAttribute("saveError", "公開中の講座は削除できません。先に非公開にしてください。");
+                    return "redirect:/admin/courses/" + id + "/edit";
+                }
+                case FAILED -> redirectAttributes.addFlashAttribute("deleteError", failure);
+            }
+        } catch (DataAccessException exception) {
+            redirectAttributes.addFlashAttribute("deleteError", failure);
+        }
+        return "redirect:/admin/courses";
     }
 
     @ExceptionHandler(CourseNotFoundException.class)

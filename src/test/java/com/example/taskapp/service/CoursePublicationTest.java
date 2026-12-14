@@ -223,12 +223,84 @@ class CoursePublicationTest {
         assertTrue(model.get("saveError").toString().contains("公開状態を変更できませんでした"));
     }
 
-    @Test void publicationFormRoutesToToggleAndUpdatesPublicPagesOverHttp() throws Exception {
-        try (var web = new SpringApplicationBuilder(WebConfig.class).parent(context)
+    @Test void zeroDeletedRowsRequireCheckingTheCurrentState() {
+        for (String state : List.of("PUBLIC", "PRIVATE", "MISSING")) {
+            var initial = service.findCourseForEdit(1L);
+            var current = service.findCourseForEdit(1L);
+            current.setPublicationStatus(state);
+            var mapper = (CourseMapper) java.lang.reflect.Proxy.newProxyInstance(
+                    CourseMapper.class.getClassLoader(), new Class<?>[]{CourseMapper.class},
+                    new java.lang.reflect.InvocationHandler() {
+                        boolean attempted;
+                        public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
+                            return switch (method.getName()) {
+                                case "findCourseByIdForUpdate" -> !attempted ? initial :
+                                        ("MISSING".equals(state) ? null : current);
+                                case "deletePrivateCourse" -> {
+                                    attempted = true;
+                                    yield 0;
+                                }
+                                default -> throw new AssertionError(method);
+                            };
+                        }
+                    });
+            var expected = switch (state) {
+                case "PUBLIC" -> CourseService.DeleteResult.PUBLIC;
+                case "MISSING" -> CourseService.DeleteResult.NOT_FOUND;
+                default -> CourseService.DeleteResult.FAILED;
+            };
+            assertEquals(expected, new CourseService(mapper).deleteCourse(1L));
+        }
+    }
+
+    @Test void deletionUsesSavedTitleAndRejectsPublicationAfterOpeningEdit() throws Exception {
+        try (var web = startWeb()) {
+            String list = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort()
+                    + "/admin/courses";
+            var client = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
+            String edit = list + "/1/edit";
+            var page = get(client, edit).body();
+            assertTrue(page.contains("<dialog"));
+            assertTrue(page.contains("キャンセル</button>"));
+            assertTrue(page.contains("削除する</button>"));
+            assertTrue(page.contains("name=\"_method\" value=\"DELETE\""));
+            var invalid = post(client, list + "/1", Map.of("_method", "PATCH", "title", "", "summary", "入力途中"));
+            assertTrue(invalid.body().contains("<strong>講座</strong>"));
+            assertTrue(invalid.body().contains("入力途中"));
+
+            service.changePublicationStatus(1L, "PUBLIC", saved(1));
+            assertEquals(0, context.getBean(CourseMapper.class).deletePrivateCourse(1L));
+            var delete = Map.of("_method", "DELETE", "publicationStatus", "PRIVATE");
+            var blocked = post(client, list + "/1", delete);
+            assertEquals(302, blocked.statusCode());
+            var published = get(client, edit).body();
+            assertTrue(published.contains("公開中の講座は削除できません"));
+            assertFalse(published.contains("delete-course"));
+            assertEquals("PUBLIC", status(1));
+
+            var success = post(client, list + "/2", delete);
+            assertEquals(302, success.statusCode());
+            assertEquals("/admin/courses", success.headers().firstValue("Location").orElseThrow().split(";")[0]);
+            assertTrue(get(client, list).body().contains("講座を削除しました。"));
+            assertEquals(404, get(client, list + "/2/edit").statusCode());
+            assertEquals("PUBLIC", status(1));
+            assertEquals(302, post(client, list + "/2", delete).statusCode());
+            var missing = get(client, list).body();
+            assertTrue(missing.contains("削除対象の講座が見つかりません"));
+            assertFalse(missing.contains("講座を削除しました。"));
+        }
+    }
+
+    private org.springframework.context.ConfigurableApplicationContext startWeb() {
+        return new SpringApplicationBuilder(WebConfig.class).parent(context)
                 .properties(Map.of("server.port", "0", "spring.mvc.hiddenmethod.filter.enabled", "true",
                         "spring.config.location", "optional:classpath:/publication-http-test.properties",
                         "spring.main.banner-mode", "off", "logging.level.root", "WARN"))
-                .run("--logging.level.root=WARN", "--debug=false")) {
+                .run("--logging.level.root=WARN", "--debug=false");
+    }
+
+    @Test void publicationFormRoutesToToggleAndUpdatesPublicPagesOverHttp() throws Exception {
+        try (var web = startWeb()) {
             String base = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort();
             var cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
             var client = HttpClient.newBuilder().cookieHandler(cookies).followRedirects(HttpClient.Redirect.NEVER).build();

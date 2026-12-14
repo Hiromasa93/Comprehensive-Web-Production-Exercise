@@ -58,6 +58,7 @@
 .admin-course-form input:focus-visible,
 .admin-course-form textarea:focus-visible,
 .admin-course-form select:focus-visible,
+.admin-course-form__delete:focus-visible,
 .admin-course-form__save:focus-visible {
     outline: 3px solid #355648;
     outline-offset: 4px;
@@ -102,6 +103,7 @@
     margin-top: 20px;
 }
 
+.admin-course-form__delete,
 .admin-course-form__save,
 .admin-course-form__secondary {
     box-sizing: border-box;
@@ -134,6 +136,36 @@
 
 .admin-course-form__secondary:hover {
     background-color: #E8DECE;
+}
+
+.admin-course-form__delete {
+    background-color: #A4332B;
+    border-color: #A4332B;
+    color: #FFFFFF;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.admin-course-form__notice-dialog {
+    box-sizing: border-box;
+    width: min(28rem, 90vw);
+    padding: 24px;
+    border: 1px solid #8B7B70;
+    border-radius: 14px;
+    color: inherit;
+}
+
+.admin-course-form__notice-dialog::backdrop {
+    background-color: rgb(45 37 31 / 50%);
+}
+
+.admin-course-form__notice-dialog h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.admin-course-form__notice-dialog .admin-course-form__actions {
+    justify-content: flex-end;
 }
 
 .admin-course-form__back {

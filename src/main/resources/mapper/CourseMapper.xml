@@ -63,4 +63,9 @@
             updated_at = CURRENT_TIMESTAMP
         WHERE id = #{id}
     </update>
+    <delete id="deletePrivateCourse">
+        DELETE FROM courses
+        WHERE id = #{id}
+          AND publication_status = 'PRIVATE'
+    </delete>
 </mapper>

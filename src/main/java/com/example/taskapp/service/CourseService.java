@@ -59,7 +59,24 @@ public class CourseService {
         if (errors.isEmpty()) {
             courseMapper.updateCourse(id, form);
         }
-        return new CourseUpdateResult(status, errors);
+        return new CourseUpdateResult(status, course.getTitle(), errors);
+    }
+
+    public enum DeleteResult { DELETED, PUBLIC, NOT_FOUND, FAILED }
+
+    @Transactional
+    public DeleteResult deleteCourse(Long id) {
+        var course = courseMapper.findCourseByIdForUpdate(id);
+        if (course != null && "PRIVATE".equals(course.getPublicationStatus())) {
+            if (courseMapper.deletePrivateCourse(id) == 1) {
+                return DeleteResult.DELETED;
+            }
+            course = courseMapper.findCourseByIdForUpdate(id);
+        }
+        if (course == null) {
+            return DeleteResult.NOT_FOUND;
+        }
+        return "PUBLIC".equals(course.getPublicationStatus()) ? DeleteResult.PUBLIC : DeleteResult.FAILED;
     }
 
     @Transactional
