@@ -8,6 +8,9 @@ import org.junit.jupiter.api.*;
 import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.context.annotation.*;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,10 +23,23 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 import javax.sql.DataSource;
 import java.util.*;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CoursePublicationTest {
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration(excludeName = {
+            "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+            "org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration"})
+    @Import({AdminCourseController.class, CourseController.class})
+    static class WebConfig { }
+
     @Configuration(proxyBeanMethods = false)
     @EnableTransactionManagement
     static class Config {
@@ -75,10 +91,9 @@ class CoursePublicationTest {
         }
     }
 
-    @Test void unpublishingNeedsNoContentAndRestoresPublic404() {
+    @Test void unpublishingSavedContentRestoresPublic404() {
         service.changePublicationStatus(1L, "PUBLIC", saved(1));
-        var blank = new CourseForm();
-        assertNull(service.changePublicationStatus(1L, "PRIVATE", blank).errorMessage());
+        assertNull(service.changePublicationStatus(1L, "PRIVATE", saved(1)).errorMessage());
         assertEquals("PRIVATE", status(1));
         assertTrue(service.findPublicCourses().isEmpty());
         assertNull(service.findPublicCourseById(1L));
@@ -86,6 +101,13 @@ class CoursePublicationTest {
         var controller = new CourseController(service);
         assertEquals(404, assertThrows(ResponseStatusException.class,
                 () -> controller.showPublicCourse(1L, new ExtendedModelMap())).getStatusCode().value());
+    }
+
+    @Test void unpublishingDoesNotRequireMissingSavedFieldsToBeFilled() {
+        jdbc.update("UPDATE courses SET publication_status='PUBLIC' WHERE id=2");
+        assertNull(service.changePublicationStatus(2L, "PRIVATE", saved(2)).errorMessage());
+        assertEquals("PRIVATE", status(2));
+        assertEquals("", saved(2).getSummary());
     }
 
     @Test void missingSavedFieldsAreReportedWithoutPublishing() {
@@ -108,18 +130,24 @@ class CoursePublicationTest {
     }
 
     @Test void unsavedChangesInEachFieldAreBlockedAndRetained() {
-        for (String field : List.of("title", "summary", "toolsAndMaterials", "cuttingInstructions")) {
-            var form = saved(1);
-            switch (field) {
-                case "title" -> form.setTitle("未保存");
-                case "summary" -> form.setSummary("未保存");
-                case "toolsAndMaterials" -> form.setToolsAndMaterials("未保存");
-                case "cuttingInstructions" -> form.setCuttingInstructions("未保存");
+        for (String currentStatus : List.of("PRIVATE", "PUBLIC")) {
+            jdbc.update("UPDATE courses SET publication_status=? WHERE id=1", currentStatus);
+            var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            String targetStatus = "PRIVATE".equals(currentStatus) ? "PUBLIC" : "PRIVATE";
+            for (String field : List.of("title", "summary", "toolsAndMaterials", "cuttingInstructions")) {
+                var form = saved(1);
+                switch (field) {
+                    case "title" -> form.setTitle("未保存");
+                    case "summary" -> form.setSummary("未保存");
+                    case "toolsAndMaterials" -> form.setToolsAndMaterials("未保存");
+                    case "cuttingInstructions" -> form.setCuttingInstructions("未保存");
+                }
+                var result = service.changePublicationStatus(1L, targetStatus, form);
+                assertEquals("先に保存するか、変更を取り消してください", result.errorMessage());
+                assertEquals(currentStatus, status(1));
+                assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+                assertEquals("未保存", new org.springframework.beans.BeanWrapperImpl(form).getPropertyValue(field));
             }
-            var result = service.changePublicationStatus(1L, "PUBLIC", form);
-            assertEquals("先に保存するか、変更を取り消してください", result.errorMessage());
-            assertEquals("PRIVATE", status(1));
-            assertEquals("概要", saved(1).getSummary());
         }
         // Posted complete content must not repair missing saved fields during publication.
         var form = saved(2);
@@ -193,5 +221,79 @@ class CoursePublicationTest {
         assertEquals("PRIVATE", model.get("publicationStatus"));
         assertEquals("PRIVATE", form.getPublicationStatus());
         assertTrue(model.get("saveError").toString().contains("公開状態を変更できませんでした"));
+    }
+
+    @Test void publicationFormRoutesToToggleAndUpdatesPublicPagesOverHttp() throws Exception {
+        try (var web = new SpringApplicationBuilder(WebConfig.class).parent(context)
+                .properties(Map.of("server.port", "0", "spring.mvc.hiddenmethod.filter.enabled", "true",
+                        "spring.config.location", "optional:classpath:/publication-http-test.properties",
+                        "spring.main.banner-mode", "off", "logging.level.root", "WARN"))
+                .run("--logging.level.root=WARN", "--debug=false")) {
+            String base = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort();
+            var cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+            var client = HttpClient.newBuilder().cookieHandler(cookies).followRedirects(HttpClient.Redirect.NEVER).build();
+            var edit = get(client, base + "/admin/courses/1/edit");
+            assertEquals(200, edit.statusCode());
+            assertTrue(edit.body().contains("form=\"course-edit-form\" name=\"action\" value=\"publication\""));
+            var values = new LinkedHashMap<>(Map.of("_method", "PATCH", "action", "publication",
+                    "targetPublicationStatus", "PUBLIC", "publicationStatus", "PRIVATE",
+                    "title", "講座", "summary", "未保存の概要", "toolsAndMaterials", "革\r\n道具", "cuttingInstructions", "裁断"));
+            var dirty = post(client, base + "/admin/courses/1", values);
+            assertEquals(200, dirty.statusCode());
+            assertTrue(dirty.body().contains("先に保存するか、変更を取り消してください"));
+            assertTrue(dirty.body().contains("未保存の概要"));
+            assertEquals("PRIVATE", status(1));
+
+            values.put("summary", "概要");
+            var published = post(client, base + "/admin/courses/1", values);
+            assertEquals(302, published.statusCode());
+            assertEquals("/admin/courses/1/edit", published.headers().firstValue("Location").orElseThrow().split(";")[0]);
+            var afterPublish = get(client, base + "/admin/courses/1/edit");
+            assertTrue(afterPublish.body().contains("講座を公開しました。"));
+            assertTrue(afterPublish.body().contains("非公開にする</button>"));
+            assertEquals("PUBLIC", status(1));
+            assertTrue(get(client, base + "/courses").body().contains("href=\"/courses/1\""));
+            assertEquals(200, get(client, base + "/courses/1").statusCode());
+
+            values.put("targetPublicationStatus", "PRIVATE");
+            values.put("publicationStatus", "PUBLIC");
+            var beforeUnpublish = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            for (String field : List.of("title", "summary", "toolsAndMaterials", "cuttingInstructions")) {
+                var unsaved = new LinkedHashMap<>(values);
+                unsaved.put(field, "未保存の" + field);
+                var blocked = post(client, base + "/admin/courses/1", unsaved);
+                assertEquals(200, blocked.statusCode());
+                assertTrue(blocked.body().contains("先に保存するか、変更を取り消してください"));
+                assertTrue(blocked.body().contains("未保存の" + field));
+                assertTrue(blocked.body().contains("<span>公開中</span>"));
+                assertTrue(blocked.body().contains("非公開にする</button>"));
+                assertEquals("PUBLIC", status(1));
+                assertEquals(beforeUnpublish, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+                assertEquals(200, get(client, base + "/courses/1").statusCode());
+            }
+            assertEquals(302, post(client, base + "/admin/courses/1", values).statusCode());
+            var afterUnpublish = get(client, base + "/admin/courses/1/edit");
+            assertTrue(afterUnpublish.body().contains("講座を非公開にしました。"));
+            assertTrue(afterUnpublish.body().contains("公開する</button>"));
+            assertEquals("PRIVATE", status(1));
+            assertEquals("講座", saved(1).getTitle());
+            assertFalse(get(client, base + "/courses").body().contains("href=\"/courses/1\""));
+            var hiddenDetail = get(client, base + "/courses/1");
+            assertEquals(404, hiddenDetail.statusCode());
+            assertTrue(hiddenDetail.body().contains("講座が見つかりません"));
+        }
+    }
+
+    private static HttpResponse<String> get(HttpClient client, String url) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(url)).header("Accept", "text/html").GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> post(HttpClient client, String url, Map<String, String> values) throws Exception {
+        String body = values.entrySet().stream().map(e -> URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8)
+                + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8)).collect(java.util.stream.Collectors.joining("&"));
+        return client.send(HttpRequest.newBuilder(URI.create(url)).header("Accept", "text/html")
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }
 }

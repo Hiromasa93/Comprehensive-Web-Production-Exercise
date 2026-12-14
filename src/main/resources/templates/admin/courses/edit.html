@@ -17,7 +17,7 @@
         <p class="admin-course-form__notice" th:if="${saveError != null}" th:text="${saveError}" role="alert">保存できませんでした。</p>
         <p class="admin-course-form__notice" th:if="${publicationMessage != null}" th:text="${publicationMessage}" role="status">公開状態を変更しました。</p>
         <div th:if="${courseForm != null}">
-            <p id="course-form-help" class="admin-course-form__help">公開中の講座の保存は4項目が必須、非公開の講座の保存は講座名のみ必須です。内容の保存では公開状態は変わりません。公開する前に変更を保存するか、取り消してください。</p>
+            <p id="course-form-help" class="admin-course-form__help">公開中の講座の保存は4項目が必須、非公開の講座の保存は講座名のみ必須です。内容の保存では公開状態は変わりません。公開・非公開を切り替える前に変更を保存するか、取り消してください。</p>
             <form id="course-edit-form" class="admin-course-form" th:action="@{/admin/courses/{id}(id=${courseId})}" th:object="${courseForm}" method="post" aria-describedby="course-form-help">
                 <input type="hidden" name="_method" value="PATCH">
                 <input type="hidden" th:field="*{publicationStatus}">
