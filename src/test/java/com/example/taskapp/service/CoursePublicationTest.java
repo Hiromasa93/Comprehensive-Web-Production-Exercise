@@ -346,6 +346,96 @@ class CoursePublicationTest {
         }
     }
 
+    @Test void privateEditPreviewRewriteAndSave() throws Exception {
+        try (var web = startWeb()) {
+            String url = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort()
+                    + "/admin/courses/1";
+            var client = HttpClient.newHttpClient();
+            assertTrue(get(client, url + "/edit").body().contains("確認する</button>"));
+            var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            var fields = Map.of("title", "編集テスト財布", "summary", "新しい概要",
+                    "toolsAndMaterials", "針\n麻糸", "cuttingInstructions", "型紙で裁断");
+            var input = new HashMap<>(fields);
+            input.put("_method", "PATCH");
+            var preview = post(client, url, input).body();
+            assertTrue(preview.contains("value=\"save\">保存する"));
+            assertTrue(preview.contains("value=\"rewrite\">書き直す"));
+            assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            input.put("action", "rewrite");
+            var edit = post(client, url, input).body();
+            assertTrue(edit.contains("action=\"/admin/courses/1\""));
+            for (String value : fields.values()) {
+                assertTrue(preview.contains("<dd>" + value + "</dd>"));
+                assertTrue(edit.contains(value));
+            }
+            assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            input.remove("action");
+            input.put("publicationStatus", "PUBLIC");
+            input.put("summary", "　\n ");
+            input.put("toolsAndMaterials", "");
+            input.put("cuttingInstructions", " ");
+            assertEquals(3, post(client, url, input).body().split(">未入力</dd>", -1).length - 1);
+            assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            input.put("action", "save");
+            var result = post(client, url, input);
+            assertEquals(302, result.statusCode());
+            assertEquals("/admin/courses/1/edit", result.headers().firstValue("Location").orElseThrow().split(";")[0]);
+            assertEquals("PRIVATE", status(1));
+            assertEquals("編集テスト財布", saved(1).getTitle());
+            assertEquals("", saved(1).getSummary());
+            assertEquals("", saved(1).getToolsAndMaterials());
+            assertEquals("", saved(1).getCuttingInstructions());
+            assertNull(service.findPublicCourseById(1L));
+        }
+    }
+
+    @Test void editRechecksPublicationAndPreservesPublicCourseOnFailure() throws Exception {
+        try (var web = startWeb()) {
+            String base = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort();
+            String url = base + "/admin/courses/1";
+            String detail = base + "/courses/1";
+            var client = HttpClient.newHttpClient();
+            var input = new HashMap<>(Map.of("_method", "PATCH", "title", "編集テスト革小物",
+                    "summary", "　\r\n ", "toolsAndMaterials", "革包丁", "cuttingInstructions", "直線に切る",
+                    "publicationStatus", "PRIVATE"));
+            assertTrue(post(client, url, input).body().contains("編集確認"));
+            service.changePublicationStatus(1L, "PUBLIC", saved(1));
+            var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            input.put("action", "save");
+            var invalid = post(client, url, input).body();
+            assertTrue(invalid.contains("id=\"summary-error\""));
+            assertTrue(invalid.contains("編集テスト革小物"));
+            input.remove("action");
+            input.put("summary", "");
+            assertTrue(post(client, url, input).body().contains("概要を入力してください。"));
+            assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            assertTrue(get(client, detail).body().contains(saved(1).getSummary()));
+            var blank = Map.of("_method", "PATCH", "title", "　", "summary", " ",
+                    "toolsAndMaterials", "\n", "cuttingInstructions", "　 \r\n");
+            var errors = post(client, url, blank).body();
+            for (String field : List.of("title", "summary", "tools", "cutting")) {
+                assertTrue(errors.contains("id=\"" + field + "-error\""));
+            }
+            input.put("summary", "変更後の公開テスト概要");
+            assertTrue(post(client, url, input).body().contains("<dd>変更後の公開テスト概要</dd>"));
+            assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            input.put("action", "save");
+            assertEquals(302, post(client, url, input).statusCode());
+            assertEquals("PUBLIC", status(1));
+            assertTrue(get(client, detail).body().contains(input.get("summary")));
+            assertTrue(get(client, base + "/courses").body().contains(input.get("summary")));
+
+            var after = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            jdbc.execute("ALTER TABLE courses ADD CONSTRAINT simulate_failure CHECK (title <> '編集失敗テスト')");
+            input.put("title", "編集失敗テスト");
+            var failure = post(client, url, input).body();
+            assertTrue(failure.contains("再試行してください"));
+            assertTrue(failure.contains("編集失敗テスト"));
+            assertTrue(failure.contains("公開中</span>"));
+            assertEquals(after, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+        }
+    }
+
     private org.springframework.context.ConfigurableApplicationContext startWeb() {
         return new SpringApplicationBuilder(WebConfig.class).parent(context)
                 .properties(Map.of("server.port", "0", "spring.mvc.hiddenmethod.filter.enabled", "true",

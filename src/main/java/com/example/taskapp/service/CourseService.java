@@ -57,6 +57,7 @@ public class CourseService {
         form.setPublicationStatus(status);
         var errors = form.validateRequiredFields("PUBLIC".equals(status));
         if (errors.isEmpty()) {
+            form.clearBlankOptionalFields();
             courseMapper.updateCourse(id, form);
         }
         return new CourseUpdateResult(status, course.getTitle(), errors);

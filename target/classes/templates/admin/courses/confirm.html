@@ -11,7 +11,7 @@
     <main class="site-container site-main admin-course-form-page">
         <h1>登録確認</h1>
         <p class="admin-course-form__help">内容を確認してください。下書きは非公開で登録されます。</p>
-        <dl class="admin-course-form" th:object="${courseForm}">
+        <dl th:fragment="courseDetails" class="admin-course-form" th:object="${courseForm}">
             <div class="admin-course-form__field">
                 <dt>講座名</dt>
                 <dd th:text="*{title}"></dd>

@@ -102,6 +102,40 @@ public class AdminCourseController {
     }
 
     @PatchMapping(value = "/{id}", params = "!action")
+    public String confirmEdit(@PathVariable("id") Long id,
+                              @ModelAttribute("courseForm") CourseForm form,
+                              BindingResult bindingResult, Model model) {
+        if (!loadEditContext(id, form, model)) {
+            return "admin/courses/edit";
+        }
+        form.validateRequiredFields("PUBLIC".equals(form.getPublicationStatus())).forEach((field, message) ->
+                bindingResult.rejectValue(field, "required", message));
+        return bindingResult.hasErrors() ? "admin/courses/edit" : "admin/courses/edit-confirm";
+    }
+
+    @PatchMapping(value = "/{id}", params = "action=rewrite")
+    public String rewriteEdit(@PathVariable("id") Long id,
+                              @ModelAttribute("courseForm") CourseForm form, Model model) {
+        loadEditContext(id, form, model);
+        return "admin/courses/edit";
+    }
+
+    private boolean loadEditContext(Long id, CourseForm form, Model model) {
+        model.addAttribute("courseId", id);
+        try {
+            var course = courseService.findCourseForEdit(id);
+            form.setPublicationStatus(course.getPublicationStatus());
+            model.addAttribute("savedTitle", course.getTitle());
+            model.addAttribute("publicationStatus", course.getPublicationStatus());
+            return true;
+        } catch (DataAccessException exception) {
+            form.setPublicationStatus(null);
+            model.addAttribute("saveError", "講座を取得できませんでした。時間をおいて再試行してください。");
+            return false;
+        }
+    }
+
+    @PatchMapping(value = "/{id}", params = "action=save")
     public String updateCourse(@PathVariable("id") Long id,
                                @ModelAttribute("courseForm") CourseForm form,
                                BindingResult bindingResult, Model model) {
@@ -116,6 +150,7 @@ public class AdminCourseController {
                 return "admin/courses/edit";
             }
         } catch (DataAccessException exception) {
+            loadEditContext(id, form, model);
             model.addAttribute("saveError", "保存できませんでした。時間をおいて再試行してください。");
             return "admin/courses/edit";
         }

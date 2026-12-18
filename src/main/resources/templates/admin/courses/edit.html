@@ -24,30 +24,30 @@
                 <input type="hidden" name="targetPublicationStatus" th:value="${publicationStatus == 'PUBLIC' ? 'PRIVATE' : 'PUBLIC'}">
                 <div class="admin-course-form__field">
                     <label for="title">講座名（必須）</label>
-                    <input type="text" th:field="*{title}" required
+                    <input type="text" th:errorclass="admin-course-form__invalid" th:field="*{title}" required
                            th:attr="aria-invalid=${#fields.hasErrors('title')},aria-describedby=${#fields.hasErrors('title') ? 'title-error' : null}">
                     <p id="title-error" class="admin-course-form__error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}" role="alert">講座名を入力してください。</p>
                 </div>
                 <div class="admin-course-form__field">
                     <label for="summary" data-public-required="概要" th:text="${courseForm.publicationStatus == 'PUBLIC' ? '概要（必須）' : '概要（任意）'}">概要</label>
-                    <textarea th:field="*{summary}" rows="4" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
+                    <textarea th:errorclass="admin-course-form__invalid" th:field="*{summary}" rows="4" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
                               th:attr="aria-invalid=${#fields.hasErrors('summary')},aria-describedby=${#fields.hasErrors('summary') ? 'summary-error' : null}"></textarea>
                     <p id="summary-error" class="admin-course-form__error" th:if="${#fields.hasErrors('summary')}" th:errors="*{summary}" role="alert">概要を入力してください。</p>
                 </div>
                 <div class="admin-course-form__field">
                     <label for="toolsAndMaterials" data-public-required="道具と材料" th:text="${courseForm.publicationStatus == 'PUBLIC' ? '道具と材料（必須）' : '道具と材料（任意）'}">道具と材料</label>
-                    <textarea th:field="*{toolsAndMaterials}" rows="4" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
+                    <textarea th:errorclass="admin-course-form__invalid" th:field="*{toolsAndMaterials}" rows="4" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
                               th:attr="aria-invalid=${#fields.hasErrors('toolsAndMaterials')},aria-describedby=${#fields.hasErrors('toolsAndMaterials') ? 'tools-error' : null}"></textarea>
                     <p id="tools-error" class="admin-course-form__error" th:if="${#fields.hasErrors('toolsAndMaterials')}" th:errors="*{toolsAndMaterials}" role="alert">道具と材料を入力してください。</p>
                 </div>
                 <div class="admin-course-form__field">
                     <label for="cuttingInstructions" data-public-required="裁断工程の説明" th:text="${courseForm.publicationStatus == 'PUBLIC' ? '裁断工程の説明（必須）' : '裁断工程の説明（任意）'}">裁断工程の説明</label>
-                    <textarea th:field="*{cuttingInstructions}" rows="6" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
+                    <textarea th:errorclass="admin-course-form__invalid" th:field="*{cuttingInstructions}" rows="6" th:required="${courseForm.publicationStatus == 'PUBLIC'}"
                               th:attr="aria-invalid=${#fields.hasErrors('cuttingInstructions')},aria-describedby=${#fields.hasErrors('cuttingInstructions') ? 'cutting-error' : null}"></textarea>
                     <p id="cutting-error" class="admin-course-form__error" th:if="${#fields.hasErrors('cuttingInstructions')}" th:errors="*{cuttingInstructions}" role="alert">裁断工程の説明を入力してください。</p>
                 </div>
                 <div class="admin-course-form__actions">
-                    <button class="admin-course-form__save" type="submit">保存</button>
+                    <button class="admin-course-form__save" type="submit" formnovalidate>確認する</button>
                     <a class="admin-course-form__secondary" th:href="@{/admin/courses/{id}/edit(id=${courseId})}">変更を取り消す</a>
                 </div>
             </form>
