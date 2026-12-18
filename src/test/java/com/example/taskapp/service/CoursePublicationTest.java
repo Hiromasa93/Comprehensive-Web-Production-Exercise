@@ -69,7 +69,7 @@ class CoursePublicationTest {
         context = new AnnotationConfigApplicationContext(Config.class);
         service = context.getBean(CourseService.class);
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));
-        jdbc.execute("CREATE TABLE courses (id BIGINT PRIMARY KEY, title VARCHAR(1000), summary VARCHAR(4000), tools_and_materials VARCHAR(4000), cutting_instructions VARCHAR(4000), publication_status VARCHAR(20), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+        jdbc.execute("CREATE TABLE courses (id BIGINT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(1000), summary VARCHAR(4000), tools_and_materials VARCHAR(4000), cutting_instructions VARCHAR(4000), publication_status VARCHAR(20), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO courses(id,title,summary,tools_and_materials,cutting_instructions,publication_status,created_at) VALUES(1,?,?,?,?,?,TIMESTAMP '2026-01-01 00:00:00')", "講座", "概要", "革\n道具", "裁断", "PRIVATE");
         jdbc.update("INSERT INTO courses(id,title,summary,tools_and_materials,cutting_instructions,publication_status,created_at) VALUES(2,?,?,?,?,?,TIMESTAMP '2026-01-02 00:00:00')", "下書き", "", "　", null, "PRIVATE");
     }
@@ -284,6 +284,65 @@ class CoursePublicationTest {
             var missing = get(client, list).body();
             assertTrue(missing.contains("削除対象の講座が見つかりません"));
             assertFalse(missing.contains("講座を削除しました。"));
+        }
+    }
+
+    @Test void newCourseConfirmationAndRegistration() throws Exception {
+        try (var web = startWeb()) {
+            String base = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort();
+            String list = base + "/admin/courses";
+            var client = HttpClient.newHttpClient();
+            assertTrue(get(client, list + "/new").body().contains("確認する</button>"));
+            var values = new HashMap<>(Map.of("title", "新規テスト革小物", "summary", "手縫い入門",
+                    "toolsAndMaterials", "針\n麻糸", "cuttingInstructions", "型紙に沿って切る"));
+            var page = post(client, list + "/confirm", values).body();
+            assertTrue(page.contains("下書き登録する</button>"));
+            assertTrue(page.contains("書き直す</button>"));
+            assertTrue(page.contains("formaction=\"/admin/courses/new\""));
+            assertEquals(2, service.findAllCourses().size());
+            var rewrite = post(client, list + "/new", values).body();
+            for (String value : values.values()) {
+                assertTrue(page.contains("<dd>" + value + "</dd>"));
+                assertTrue(rewrite.contains(value));
+            }
+            assertTrue(rewrite.contains("確認する</button>"));
+            assertEquals(2, service.findAllCourses().size());
+
+            for (String path : List.of("/confirm", "")) {
+                for (String blank : List.of("", " ", "　", "\r\n", " 　\n")) {
+                    values.put("title", blank);
+                    var invalid = post(client, list + path, values).body();
+                    assertTrue(invalid.contains("id=\"title-error\""));
+                    assertTrue(invalid.contains("講座名を入力してください。"));
+                    assertTrue(invalid.contains("手縫い入門"));
+                }
+            }
+            assertEquals(2, service.findAllCourses().size());
+
+            String title = "新規テスト名刺入れ";
+            var draft = Map.of("title", title);
+            var confirm = post(client, list + "/confirm", draft).body();
+            assertEquals(3, confirm.split(">未入力</dd>", -1).length - 1);
+            assertEquals(2, service.findAllCourses().size());
+            var savedDraft = post(client, list, Map.of("title", title, "summary", "　\n ", "publicationStatus", "PUBLIC"));
+            assertEquals(302, savedDraft.statusCode());
+            assertEquals("/admin/courses", savedDraft.headers().firstValue("Location").orElseThrow().split(";")[0]);
+            assertEquals(3, service.findAllCourses().size());
+            long id = jdbc.queryForObject("SELECT id FROM courses WHERE title=? AND created_at IS NOT NULL", Long.class, title);
+            assertEquals("PRIVATE", status(id));
+            assertEquals("", saved(id).getSummary());
+            assertEquals("", saved(id).getToolsAndMaterials());
+            assertEquals("", saved(id).getCuttingInstructions());
+            assertTrue(get(client, list).body().contains(title));
+            assertFalse(get(client, base + "/courses").body().contains(title));
+            assertEquals(404, get(client, base + "/courses/" + id).statusCode());
+
+            jdbc.execute("ALTER TABLE courses ADD CONSTRAINT simulate_failure CHECK (title <> '登録失敗テスト')");
+            values.put("title", "登録失敗テスト");
+            var failure = post(client, list, values).body();
+            assertTrue(failure.contains("再試行してください"));
+            for (String value : values.values()) assertTrue(failure.contains(value));
+            assertEquals(3, service.findAllCourses().size());
         }
     }
 

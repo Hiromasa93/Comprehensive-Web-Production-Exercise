@@ -27,8 +27,14 @@
     min-width: 0;
 }
 
-.admin-course-form__field > label {
+.admin-course-form__field > label,
+.admin-course-form__field > dt {
     font-weight: 700;
+}
+
+.admin-course-form__field > dd {
+    margin: 0;
+    white-space: pre-wrap;
 }
 
 .admin-course-form input[type="text"],
@@ -51,6 +57,7 @@
     resize: vertical;
 }
 
+.admin-course-form .admin-course-form__invalid,
 .admin-course-form [aria-invalid="true"] {
     border-color: #963C32;
 }

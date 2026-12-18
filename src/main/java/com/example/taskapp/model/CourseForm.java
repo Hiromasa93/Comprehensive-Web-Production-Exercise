@@ -44,9 +44,19 @@ public class CourseForm {
         return errors;
     }
 
+    public static boolean isBlank(String value) {
+        return value == null || value.codePoints()
+                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
+    }
+
+    public void clearBlankOptionalFields() {
+        if (isBlank(summary)) summary = "";
+        if (isBlank(toolsAndMaterials)) toolsAndMaterials = "";
+        if (isBlank(cuttingInstructions)) cuttingInstructions = "";
+    }
+
     private static void require(Map<String, String> errors, String field, String value, String label) {
-        if (value == null || value.codePoints()
-                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c))) {
+        if (isBlank(value)) {
             errors.put(field, label + "を入力してください。");
         }
     }

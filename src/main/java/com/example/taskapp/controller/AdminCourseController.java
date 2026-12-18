@@ -53,14 +53,31 @@ public class AdminCourseController {
         return "admin/courses/new";
     }
 
+    @PostMapping("/new")
+    public String rewriteCourse(@ModelAttribute("courseForm") CourseForm form) {
+        return "admin/courses/new";
+    }
+
+    @PostMapping("/confirm")
+    public String confirmCourse(@ModelAttribute("courseForm") CourseForm form,
+                                BindingResult bindingResult) {
+        validateDraft(form, bindingResult);
+        return bindingResult.hasErrors() ? "admin/courses/new" : "admin/courses/confirm";
+    }
+
+    private void validateDraft(CourseForm form, BindingResult bindingResult) {
+        form.validateRequiredFields(false).forEach((field, message) ->
+                bindingResult.rejectValue(field, "required", message));
+    }
+
     @PostMapping
     public String saveDraft(@ModelAttribute("courseForm") CourseForm form,
                             BindingResult bindingResult, Model model) {
-        form.validateRequiredFields(false).forEach((field, message) ->
-                bindingResult.rejectValue(field, "required", message));
+        validateDraft(form, bindingResult);
         if (bindingResult.hasErrors()) {
             return "admin/courses/new";
         }
+        form.clearBlankOptionalFields();
         try {
             courseService.saveDraft(form);
         } catch (DataAccessException exception) {
