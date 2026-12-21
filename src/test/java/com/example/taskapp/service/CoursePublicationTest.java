@@ -79,6 +79,7 @@ class CoursePublicationTest {
     String status(long id) { return service.findCourseForEdit(id).getPublicationStatus(); }
 
     @Test void publishingChangesOnlyStateAndMakesSavedContentPublic() {
+        jdbc.update("UPDATE courses SET updated_at=TIMESTAMP '2020-01-01 00:00:00' WHERE id=1");
         var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
         var result = service.changePublicationStatus(1L, "PUBLIC", saved(1));
         assertNull(result.errorMessage());
@@ -86,6 +87,7 @@ class CoursePublicationTest {
         assertEquals(List.of(1L), service.findPublicCourses().stream().map(c -> c.getId()).toList());
         assertEquals("革\n道具", service.findPublicCourseById(1L).getToolsAndMaterials());
         var after = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+        assertNotEquals(before.get("UPDATED_AT"), after.get("UPDATED_AT"));
         for (var column : List.of("TITLE", "SUMMARY", "TOOLS_AND_MATERIALS", "CUTTING_INSTRUCTIONS", "CREATED_AT")) {
             assertEquals(before.get(column), after.get(column), column);
         }
@@ -444,6 +446,58 @@ class CoursePublicationTest {
                 .run("--logging.level.root=WARN", "--debug=false");
     }
 
+    @Test void publicationReadFailureIsDistinctFromMissingFields() throws Exception {
+        try (var web = startWeb()) {
+            String url = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort()
+                    + "/admin/courses/1";
+            jdbc.execute("ALTER TABLE courses RENAME TO unavailable_courses");
+            var page = post(HttpClient.newHttpClient(), url, Map.of("_method", "PATCH",
+                    "action", "confirmPublication", "targetPublicationStatus", "PUBLIC", "title", "入力中")).body();
+            assertTrue(page.contains("公開状態を取得できませんでした"));
+            assertTrue(page.contains("入力中"));
+            assertFalse(page.contains("id=\"publication-dialog\""));
+            assertFalse(page.contains("id=\"summary-error\""));
+        }
+    }
+
+    @Test void publicationChecksSavedSummaryBeforeDialogAndAgainAfterConcurrentEdit() throws Exception {
+        try (var web = startWeb()) {
+            String url = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort()
+                    + "/admin/courses/1";
+            var client = HttpClient.newHttpClient();
+            var values = new HashMap<>(Map.of("_method", "PATCH", "action", "confirmPublication",
+                    "targetPublicationStatus", "PUBLIC", "title", "講座", "summary", "概要",
+                    "toolsAndMaterials", "革\n道具", "cuttingInstructions", "裁断"));
+            var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            var dialog = post(client, url, values).body();
+            assertTrue(dialog.contains("id=\"publication-dialog\""));
+            assertTrue(dialog.contains("this.closest('dialog').close()"));
+            assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+
+            var otherTab = saved(1);
+            otherTab.setSummary("");
+            assertTrue(service.updateCourse(1L, otherTab).fieldErrors().isEmpty());
+            var changed = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            values.put("action", "publication");
+            var rejected = post(client, url, values).body();
+            assertTrue(rejected.contains("id=\"summary-error\""));
+            assertFalse(rejected.contains("id=\"publication-dialog\""));
+            assertEquals(changed, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+
+            values.put("action", "confirmPublication");
+            for (String blank : Arrays.asList(null, "", " ", "　", "\n", "　 \r\n")) {
+                jdbc.update("UPDATE courses SET summary=? WHERE id=1", blank);
+                values.put("summary", Objects.toString(blank, ""));
+                var row = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+                var page = post(client, url, values).body();
+                assertTrue(page.contains("id=\"summary-error\""));
+                assertFalse(page.contains("id=\"tools-error\""));
+                assertFalse(page.contains("id=\"publication-dialog\""));
+                assertEquals(row, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            }
+        }
+    }
+
     @Test void publicationFormRoutesToToggleAndUpdatesPublicPagesOverHttp() throws Exception {
         try (var web = startWeb()) {
             String base = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort();
@@ -451,10 +505,41 @@ class CoursePublicationTest {
             var client = HttpClient.newBuilder().cookieHandler(cookies).followRedirects(HttpClient.Redirect.NEVER).build();
             var edit = get(client, base + "/admin/courses/1/edit");
             assertEquals(200, edit.statusCode());
-            assertTrue(edit.body().contains("form=\"course-edit-form\" name=\"action\" value=\"publication\""));
+            assertTrue(edit.body().contains("form=\"course-edit-form\" name=\"action\" value=\"confirmPublication\""));
+            assertFalse(edit.body().contains("id=\"publication-dialog\""));
+            var incomplete = new HashMap<>(Map.of("_method", "PATCH", "action", "confirmPublication",
+                    "targetPublicationStatus", "PUBLIC", "title", "下書き", "toolsAndMaterials", "　"));
+            var beforeIncomplete = jdbc.queryForMap("SELECT * FROM courses WHERE id=2");
+            var errors = post(client, base + "/admin/courses/2", incomplete).body();
+            assertFalse(errors.contains("id=\"publication-dialog\""));
+            for (String field : List.of("summary", "tools", "cutting")) {
+                assertTrue(errors.contains("id=\"" + field + "-error\""));
+            }
+            assertEquals(beforeIncomplete, jdbc.queryForMap("SELECT * FROM courses WHERE id=2"));
+            incomplete.put("summary", "未保存の入力");
+            var unsaved = post(client, base + "/admin/courses/2", incomplete).body();
+            assertTrue(unsaved.contains("先に保存するか、変更を取り消してください"));
+            assertTrue(unsaved.contains("未保存の入力"));
+            assertFalse(unsaved.contains("id=\"tools-error\""));
+            assertFalse(unsaved.contains("id=\"publication-dialog\""));
+            assertEquals(beforeIncomplete, jdbc.queryForMap("SELECT * FROM courses WHERE id=2"));
+            incomplete.remove("summary");
+            incomplete.put("action", "publication");
+            var missing = post(client, base + "/admin/courses/2", incomplete).body();
+            assertTrue(missing.contains("id=\"summary-error\""));
+            assertFalse(missing.contains("id=\"publication-dialog\""));
+            assertEquals(beforeIncomplete, jdbc.queryForMap("SELECT * FROM courses WHERE id=2"));
+            assertEquals("PRIVATE", status(2));
             var values = new LinkedHashMap<>(Map.of("_method", "PATCH", "action", "publication",
                     "targetPublicationStatus", "PUBLIC", "publicationStatus", "PRIVATE",
                     "title", "講座", "summary", "未保存の概要", "toolsAndMaterials", "革\r\n道具", "cuttingInstructions", "裁断"));
+            var beforePublish = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            values.put("action", "confirmPublication");
+            var blocked = post(client, base + "/admin/courses/1", values).body();
+            assertFalse(blocked.contains("id=\"publication-dialog\""));
+            assertTrue(blocked.contains("先に保存するか、変更を取り消してください"));
+            assertTrue(blocked.contains("未保存の概要"));
+            values.put("action", "publication");
             var dirty = post(client, base + "/admin/courses/1", values);
             assertEquals(200, dirty.statusCode());
             assertTrue(dirty.body().contains("先に保存するか、変更を取り消してください"));
@@ -462,6 +547,13 @@ class CoursePublicationTest {
             assertEquals("PRIVATE", status(1));
 
             values.put("summary", "概要");
+            values.put("action", "confirmPublication");
+            var publishDialog = post(client, base + "/admin/courses/1", values).body();
+            assertTrue(publishDialog.contains("getElementById('publication-dialog').showModal()"));
+            assertTrue(publishDialog.contains("<strong>公開中</strong>"));
+            assertTrue(publishDialog.contains("value=\"publication\" formnovalidate>変更する"));
+            assertEquals(beforePublish, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            values.put("action", "publication");
             var published = post(client, base + "/admin/courses/1", values);
             assertEquals(302, published.statusCode());
             assertEquals("/admin/courses/1/edit", published.headers().firstValue("Location").orElseThrow().split(";")[0]);
@@ -479,6 +571,14 @@ class CoursePublicationTest {
             values.put("summary", "未保存の概要");
             values.put("toolsAndMaterials", "未保存の道具");
             values.put("cuttingInstructions", "未保存の裁断工程");
+            values.put("action", "confirmPublication");
+            var unpublishDialog = post(client, base + "/admin/courses/1", values).body();
+            assertTrue(unpublishDialog.contains("<strong>講座</strong>"));
+            assertTrue(unpublishDialog.contains("<strong>非公開</strong>"));
+            assertTrue(unpublishDialog.contains("未保存の概要"));
+            assertTrue(unpublishDialog.contains("キャンセル</button>"));
+            assertEquals(beforeUnpublish, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            values.put("action", "publication");
             assertEquals(302, post(client, base + "/admin/courses/1", values).statusCode());
             var afterUnpublish = get(client, base + "/admin/courses/1/edit");
             assertTrue(afterUnpublish.body().contains("講座を非公開にしました。"));

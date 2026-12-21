@@ -53,11 +53,25 @@
             </form>
             <p class="admin-course-form__status">現在の公開状態：<span th:text="${publicationStatus == null ? '取得できません' : (publicationStatus == 'PUBLIC' ? '公開中' : '非公開')}">非公開</span></p>
             <div class="admin-course-form__actions" th:if="${publicationStatus == 'PUBLIC' or publicationStatus == 'PRIVATE'}">
-                <button class="admin-course-form__save" type="submit" form="course-edit-form" name="action" value="publication" formnovalidate
+                <button class="admin-course-form__save" type="submit" form="course-edit-form" name="action" value="confirmPublication" formnovalidate aria-haspopup="dialog"
                         th:text="${publicationStatus == 'PUBLIC' ? '非公開にする' : '公開する'}">公開する</button>
                 <button th:if="${publicationStatus == 'PRIVATE'}" class="admin-course-form__delete" type="button"
                         aria-haspopup="dialog" onclick="document.getElementById('delete-course').showModal()">削除</button>
             </div>
+            <th:block th:if="${confirmPublication == true}">
+                <dialog id="publication-dialog" class="admin-course-form__notice-dialog"
+                        aria-labelledby="publication-heading" aria-describedby="publication-description">
+                    <h2 id="publication-heading">公開状態の変更</h2>
+                    <p id="publication-description">「<strong th:text="${savedTitle}"></strong>」を
+                        <strong th:text="${publicationStatus == 'PRIVATE' ? '公開中' : '非公開'}"></strong>に変更しますか？</p>
+                    <p th:if="${publicationStatus == 'PUBLIC'}">編集中の変更は保存されません。</p>
+                    <div class="admin-course-form__actions">
+                        <button class="admin-course-form__secondary" type="button" autofocus onclick="this.closest('dialog').close()">キャンセル</button>
+                        <button class="admin-course-form__save" type="submit" form="course-edit-form" name="action" value="publication" formnovalidate>変更する</button>
+                    </div>
+                </dialog>
+                <script>document.getElementById('publication-dialog').showModal();</script>
+            </th:block>
             <dialog th:if="${publicationStatus == 'PRIVATE'}" id="delete-course" class="admin-course-form__notice-dialog"
                     aria-labelledby="delete-heading" aria-describedby="delete-description">
                 <h2 id="delete-heading">講座の削除</h2>
@@ -70,7 +84,43 @@
             </dialog>
         </div>
         <p class="admin-course-form__back"><a class="admin-course-form__secondary" th:href="@{/admin/courses}">管理側の講座一覧に戻る</a></p>
+        <p id="publication-request-error" class="admin-course-form__notice" role="alert" hidden>
+            公開条件を確認できませんでした。通信状況を確認し、時間をおいて再試行してください。
+        </p>
     </main>
+    <script>
+        // 公開前の通信が失敗しても、編集中の画面と入力値を残す。
+        document.addEventListener('submit', async event => {
+            const form = event.target;
+            if (form.id !== 'course-edit-form' || event.submitter?.value !== 'confirmPublication'
+                    || form.elements.targetPublicationStatus.value !== 'PUBLIC') return;
+
+            event.preventDefault();
+            const main = form.closest('main');
+            const error = document.getElementById('publication-request-error');
+            error.hidden = true;
+            main.inert = true;
+            try {
+                const data = new FormData(form, event.submitter);
+                const response = await fetch(form.getAttribute('action'), {
+                    method: 'POST', body: new URLSearchParams(data), signal: AbortSignal.timeout(15000)
+                });
+                if (!response.ok) throw new Error();
+                const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+                const updated = page.querySelector('#course-edit-form')?.closest('main');
+                if (!updated) throw new Error();
+                main.replaceWith(updated);
+                const dialog = updated.querySelector('#publication-dialog');
+                if (dialog) dialog.showModal();
+                else updated.querySelector('[role="alert"]')?.scrollIntoView({block: 'center'});
+            } catch {
+                error.hidden = false;
+                error.scrollIntoView({block: 'center'});
+            } finally {
+                main.inert = false;
+            }
+        });
+    </script>
     <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

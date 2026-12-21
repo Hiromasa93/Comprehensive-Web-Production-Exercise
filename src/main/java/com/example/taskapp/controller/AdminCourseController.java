@@ -157,6 +157,38 @@ public class AdminCourseController {
         return "redirect:/admin/courses/" + id + "/edit";
     }
 
+    @PatchMapping(value = "/{id}", params = "action=confirmPublication")
+    public String confirmPublication(@PathVariable("id") Long id,
+                                     @RequestParam("targetPublicationStatus") String targetStatus,
+                                     @ModelAttribute("courseForm") CourseForm form, BindingResult bindingResult, Model model) {
+        model.addAttribute("courseId", id);
+        try {
+            var saved = courseService.findCourseForEdit(id);
+            String current = saved.getPublicationStatus();
+            form.setPublicationStatus(current);
+            model.addAttribute("savedTitle", saved.getTitle());
+            model.addAttribute("publicationStatus", current);
+            String next = "PRIVATE".equals(current) ? "PUBLIC" : "PRIVATE";
+            if (!next.equals(targetStatus)) {
+                model.addAttribute("saveError", "公開状態を確認し、もう一度操作してください。");
+                return "admin/courses/edit";
+            }
+            if ("PUBLIC".equals(next)) {
+                var check = courseService.validatePublication(saved, form, true);
+                check.fieldErrors().forEach((field, message) ->
+                        bindingResult.rejectValue(field, "required", message));
+                if (check.errorMessage() != null) {
+                    model.addAttribute("saveError", check.errorMessage());
+                    return "admin/courses/edit";
+                }
+            }
+            model.addAttribute("confirmPublication", true);
+        } catch (DataAccessException exception) {
+            model.addAttribute("saveError", "公開状態を取得できませんでした。時間をおいて再試行してください。");
+        }
+        return "admin/courses/edit";
+    }
+
     @PatchMapping(value = "/{id}", params = "action=publication")
     public String changePublicationStatus(@PathVariable("id") Long id,
                                          @RequestParam("targetPublicationStatus") String targetStatus,

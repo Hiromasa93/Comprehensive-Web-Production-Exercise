@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.example.taskapp.service.CoursePublicationTest
 -------------------------------------------------------------------------------
-Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.27 s -- in com.example.taskapp.service.CoursePublicationTest
+Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.45 s -- in com.example.taskapp.service.CoursePublicationTest

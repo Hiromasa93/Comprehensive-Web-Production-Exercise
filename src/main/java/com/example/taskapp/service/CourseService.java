@@ -92,21 +92,38 @@ public class CourseService {
             return new CoursePublicationResult(currentStatus, Map.of(), "公開状態の変更先が正しくありません。");
         }
         if ("PUBLIC".equals(targetStatus)) {
-            if (!sameText(saved.getTitle(), submitted.getTitle())
-                    || !sameText(saved.getSummary(), submitted.getSummary())
-                    || !sameText(saved.getToolsAndMaterials(), submitted.getToolsAndMaterials())
-                    || !sameText(saved.getCuttingInstructions(), submitted.getCuttingInstructions())) {
-                return new CoursePublicationResult(currentStatus, Map.of(), "先に保存するか、変更を取り消してください");
-            }
-            var errors = CourseForm.from(saved).validateRequiredFields(true);
-            if (!errors.isEmpty()) {
-                return new CoursePublicationResult(currentStatus, errors, "公開に必要な項目が不足しています。該当欄を入力して保存してください。");
+            var check = validatePublication(saved, submitted, false);
+            if (check.errorMessage() != null) {
+                return check;
             }
         }
-        if (!targetStatus.equals(currentStatus)) {
-            courseMapper.updatePublicationStatus(id, targetStatus);
+        if (!targetStatus.equals(currentStatus) && courseMapper.updatePublicationStatus(id, targetStatus) != 1) {
+            return new CoursePublicationResult(currentStatus, Map.of(), "公開状態を変更できませんでした。時間をおいて再試行してください。");
         }
         return new CoursePublicationResult(targetStatus, Map.of(), null);
+    }
+
+    public CoursePublicationResult validatePublication(AdminCourseDetail saved, CourseForm submitted,
+                                                       boolean beforeDialog) {
+        String status = saved.getPublicationStatus();
+        if (!"PRIVATE".equals(status)) {
+            return new CoursePublicationResult(status, Map.of(), "公開状態を確認し、もう一度操作してください。");
+        }
+        boolean changed = hasUnsavedChanges(saved, submitted);
+        // 確定時は別タブで保存された必須項目の不足を優先して案内する。
+        if (!changed || !beforeDialog) {
+            var errors = CourseForm.from(saved).validateRequiredFields(true);
+            if (!errors.isEmpty()) {
+                return new CoursePublicationResult(status, errors, "公開に必要な項目が不足しています。該当欄を入力して保存してください。");
+            }
+        }
+        return new CoursePublicationResult(status, Map.of(), changed ? "先に保存するか、変更を取り消してください" : null);
+    }
+    private boolean hasUnsavedChanges(AdminCourseDetail saved, CourseForm submitted) {
+        return !sameText(saved.getTitle(), submitted.getTitle())
+                || !sameText(saved.getSummary(), submitted.getSummary())
+                || !sameText(saved.getToolsAndMaterials(), submitted.getToolsAndMaterials())
+                || !sameText(saved.getCuttingInstructions(), submitted.getCuttingInstructions());
     }
 
     // Browsers normalize textarea line endings and render null text as empty.
