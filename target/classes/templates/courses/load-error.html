@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <th:block th:replace="~{fragments/layout :: resources}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/courses-error.css}">
+    <title th:text="${heading} + ' | KAWATELIER'">取得エラー | KAWATELIER</title>
+</head>
+<body class="site-layout">
+    <header th:replace="~{fragments/layout :: header(false)}"></header>
+    <main class="site-container site-main course-error">
+        <h1 th:text="${heading}">取得できませんでした</h1>
+        <p>時間を置いて、もう一度お試しください。</p>
+        <div class="course-error__actions">
+            <a class="course-error__retry"
+               th:href="${courseId == null} ? @{/courses} : @{/courses/{id}(id=${courseId})}">再試行する</a>
+            <a th:if="${courseId == null}" th:href="@{/}">トップページに戻る</a>
+            <a th:unless="${courseId == null}" th:href="@{/courses}">公開講座一覧に戻る</a>
+        </div>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAWATELIER ブラウザ通しテスト仕様書</title>
+<style>
+*{box-sizing:border-box}
+:root{--green:#285143;--red:#a4332b;--line:#d9d6cc;--paper:#fffefa}
+body{margin:0;background:#f6f4ef;color:#302b25;font:15px/1.65 "Yu Gothic UI","Meiryo",sans-serif}
+main,.intro,.bar{width:min(1350px,94%);margin:auto}
+header{padding:32px 0 18px;border-top:5px solid var(--green)}
+h1{font-size:clamp(22px,3vw,32px);margin:6px 0}
+p{margin:5px 0}
+a{color:var(--green);text-underline-offset:3px}
+nav{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.fields label{font-size:13px;font-weight:bold}
+input:not([type=radio]),textarea,button{font:inherit;border:1px solid #aaa99e;border-radius:6px;padding:7px;background:white;color:inherit;width:100%;display:block}
+textarea{min-height:54px;resize:vertical}
+button{width:auto;cursor:pointer;padding:8px 15px;font-weight:bold}
+button:disabled{cursor:not-allowed;opacity:.55}
+#pdf{color:white;background:var(--green);border-color:var(--green)}
+aside{border-block:1px solid var(--line);background:var(--paper);padding:8px 0;position:sticky;top:0;z-index:2}
+.bar,.counts,.choices{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.counts{margin-right:auto;font-variant-numeric:tabular-nums;font-weight:bold}
+progress{accent-color:var(--green);width:100px}
+.ok{color:var(--green)} .ng{color:var(--red)}
+.data{background:#edeae1;padding:14px 18px;display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;border-left:4px solid #90613e}
+.data b{display:inline-block;min-width:8em;color:#64432d}
+h2{font-size:19px;color:var(--green);margin:26px 0 9px;break-after:avoid}
+h2 span{font-size:.8em;letter-spacing:.1em;color:#91613e;margin-right:12px}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;table-layout:fixed;background:white;min-width:960px;font-size:14px}
+th,td{border:1px solid var(--line);padding:10px;overflow-wrap:anywhere;text-align:left}
+thead{background:var(--green);color:white}
+th:first-child,td:nth-child(4),th:nth-child(4),th:nth-child(5){text-align:center}
+col:nth-child(1){width:5%}col:nth-child(2){width:23%}col:nth-child(3){width:29%}col:nth-child(4){width:11%}col:nth-child(5){width:15%}col:nth-child(6){width:17%}
+tr[data-result=NG]{background:#fff3ef}
+.choices{justify-content:center;gap:5px}
+.choices label{cursor:pointer;padding:6px;border:1px solid var(--line);border-radius:6px;background:white;display:flex;align-items:center;gap:4px;font-weight:bold}
+.choices input{margin:0;accent-color:currentColor}
+.choices label:has(:checked){background:var(--green);color:white}
+.choices label.ng:has(:checked){background:var(--red)}
+.choices label:focus-within{outline:2px solid #967147}
+footer{margin:24px 0 50px;padding:15px 0;border-top:2px solid var(--green)}
+small{font-size:13px}
+.print{display:none}
+@media(max-width:850px){.data{grid-template-columns:1fr}.bar,.counts{gap:7px;font-size:13px}progress{display:none}button{padding:5px 9px}}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+ body{background:white;font-size:9pt;line-height:1.42;color:black}
+ main,.intro,.bar{width:100%}header{padding:3mm 0 1mm}h1{font-size:16pt;margin:1mm 0}
+ h2{margin:4mm 0 2mm;font-size:12pt}
+ aside{position:static;padding:2mm 0}
+ .screen,button,nav,progress,.choices,textarea,.fields input:not([type=radio]){display:none}
+ .print{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+ .fields{grid-template-columns:repeat(5,1fr);margin:2mm 0}
+ .fields label,small{font-size:8.5pt}
+ .fields span{font-weight:normal}
+ .data{grid-template-columns:1fr 1fr;padding:2mm;gap:1mm 4mm;font-size:8.5pt}
+ .scroll{overflow:visible}
+ table{min-width:0;font-size:9pt}
+ th,td{padding:1mm 1.6mm;border-color:#999}
+ thead{background:#e9eee9;color:black;display:table-header-group}
+ tr{break-inside:avoid}
+ td:nth-child(5){text-align:center;font-weight:bold}
+ col:nth-child(5){width:8%}col:nth-child(6){width:24%}
+ section.newpage{break-before:page}
+ footer{margin:3mm 0 0;padding:1mm 0;break-inside:avoid}
+ footer h2{margin:2mm 0 1mm}
+}
+header .url{grid-column:span 2}
+.data b{margin-right:.6em}
+.kind{display:inline-block;padding:1px 5px;margin:0 .45em .2em 0;background:#edeae1;color:#64432d;border-radius:4px;font-size:.86em;font-weight:bold;white-space:nowrap}
+.resume,.extra-counts{padding:10px 14px;background:var(--paper);border-left:4px solid #90613e;break-inside:avoid}
+.reason{margin-top:.6em;color:#64584e;font-size:.92em}
+.extra col:nth-child(1){width:12%}
+.extra col:nth-child(2){width:23%}
+.extra col:nth-child(3){width:24%}
+.extra col:nth-child(4){width:13%}
+.extra col:nth-child(5){width:12%}
+.extra col:nth-child(6){width:16%}
+.extra textarea{min-height:90px}
+.extra td:nth-child(5){text-align:left;font-weight:normal}
+.extra-counts{margin:10px 0}
+.extra th,.extra td{vertical-align:top}
+.extra th[scope=row] .kind{margin:5px 0 0}
+@media print{
+ .kind{font-size:8.5pt;padding:0;margin:0 .35em 0 0}
+ .kind::after{content:"・"}
+ .extra .kind::after{content:""}
+ .extra col:nth-child(4){width:7%}
+ .extra col:nth-child(5){width:15%}
+ .extra col:nth-child(6){width:19%}
+ .extra td:nth-child(4){font-weight:bold}
+ .extra-counts,.resume{padding:1mm 2mm;margin:1mm 0}
+ .reason{font-size:8.5pt}
+ .scope p{margin:0}
+ .checks{break-inside:avoid;margin-top:2mm}
+ .checks p{margin:1mm 0}
+ .extra tr[data-id="F07補足-01"]{break-before:page}
+ .extra th,.extra td{padding:1mm}
+ #cases section:nth-child(4) td{padding-block:.7mm}
+ #cases section:nth-child(5) h2{margin:2mm 0 1mm}
+ .extra th,.extra td{line-height:1.36}
+}
+
+pre{background:#edeae1;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+@media(max-width:550px){header .url{grid-column:1}}
+@media print{
+ .fields{grid-template-columns:repeat(5,minmax(0,1fr));gap:2mm}
+ header .url{grid-column:span 4}
+ .fields label,.data>div,.fields span{min-width:0;overflow-wrap:anywhere}
+ .data{font-size:9pt}
+ header h2{margin:2mm 0 1mm;font-size:11pt}
+ .scroll{overflow:visible}
+ table{font-size:9pt;line-height:1.38}
+ #cases col:nth-child(2){width:26%}
+ #cases col:nth-child(3){width:32%}
+ #cases col:nth-child(6){width:18%}
+ #cases th,#cases td{padding:1mm 1.3mm}
+ .extra{font-size:9pt}
+ section{break-inside:avoid}
+ section.newpage,footer{break-before:page}
+ section.newpage h2{margin-top:0}
+ h2,.scroll thead{break-after:avoid}
+ footer{break-inside:auto;margin:0}
+ pre{font:9pt/1.35 Consolas,"Meiryo",monospace;padding:1mm 2mm;margin:2mm 0;break-inside:avoid}
+}
+#review{width:min(620px,94%);border:1px solid var(--line);border-radius:10px;color:inherit;background:var(--paper);overflow-wrap:anywhere}
+#review::backdrop{background:#14292066}
+#review pre{font:inherit;white-space:pre-wrap}
+#review footer{display:flex;justify-content:flex-end;gap:12px}
+#applyBackup{color:white;background:var(--green)}
+@media print{#review,#review::backdrop{display:none!important}}
+</style>
+</head>
+<body>
+<div class="intro">
+<header>
+<h1>ブラウザ通しテスト仕様書</h1>
+<p>機能仕様書 v1.5 準拠　｜　機能・画面・入力境界・異常系　｜　ローカル環境　Spring Boot・Thymeleaf・MySQL（Docker）</p>
+<div class="fields">
+<label>実施日<input type="date" id="date"></label>
+<label>実施者<input id="tester" placeholder="氏名"></label>
+<label>OS<input id="os" placeholder="例　Windows 11"></label>
+<label>ブラウザ・バージョン<input id="browser" placeholder="名称とバージョン"></label>
+<label>対象講座ID（主講座）<input id="course" inputmode="numeric" placeholder="No.09 で記録"></label>
+<label>別講座ID（未公開）<input id="draft" inputmode="numeric" placeholder="No.51 で記録"></label>
+<label class="url">主講座の詳細URL<input type="url" id="detail" placeholder="No.33 で記録"></label>
+</div>
+<h2>テスト計画</h2>
+<p>管理側で講座を登録し、編集・公開・非公開・削除の各段階で保存内容と受講者側の表示を照合する。正常な操作に加え、空白入力、未保存の変更、別タブでの更新、存在しないIDを確認する。</p>
+<p><b>対象</b>　F01 講座の新規登録 ／ F02 講座の一覧・内容確認 ／ F03 講座の編集 ／ F04 講座の公開・非公開 ／ F05 非公開講座の削除 ／ F06 入力バリデーション ／ F07 公開講座の閲覧（トップ → 一覧 → 詳細）</p>
+<div class="scope">
+<p><b>今回の通しテストの対象外</b></p>
+<p>ページ完成後に確認　「はじめての方へ」「よくある質問」の掲載内容。既存リンクの遷移確認とは区別する。</p>
+<p>後続の必須機能として確認　F08 管理者ログイン・ログアウト ／ F09 教材管理（CRUD）</p>
+<p>採用・実装時に確認　F10 講座の検索・絞り込み ／ F11 講座のソート（手動） ／ F12 ページネーション ／ F16 講座の一括操作</p>
+</div>
+<h3 style="font-size:1em;margin:0.5em 0 0">番号の見方</h3>
+<p>F番号は「KAWATELIER 機能仕様書 v1.5」第3章「機能一覧」（p.3）の機能ID、A番号は同資料の8.1「初回実装の受入条件」（p.10〜11）の確認IDを示します。No.は本テスト仕様書における操作順です。</p>
+<p><b>準備</b>　隔離環境に比較用の公開中テスト講座を1件用意し、IDと4項目を控える。同名のテスト講座がないことを末尾のSELECTで確認する。管理・受講者は別タブで開き、操作対象は今回作る2件に限定する。</p>
+<nav><a href="http://localhost:8080/admin/courses" target="_blank" rel="noopener">講座管理 ↗</a><a href="http://localhost:8080/admin/courses/new" target="_blank" rel="noopener">新規講座登録 ↗</a><a href="http://localhost:8080/" target="_blank" rel="noopener">受講者向けトップ ↗</a><a href="http://localhost:8080/courses" target="_blank" rel="noopener">公開講座一覧 ↗</a></nav>
+<p class="print">基点　http://localhost:8080　　管理　/admin/courses　　新規　/admin/courses/new　　編集　/admin/courses/{id}/edit<br>受講者　/　→　/courses　→　/courses/{id}　　{id} は発行された講座IDに置換する。</p>
+<h2>テストデータ</h2>
+<div class="data">
+<div><b>主講座名</b>通しテスト02｜革のコインケース</div>
+<div><b>概要（保存用）</b>革のコインケースを制作する初心者向け講座です。</div>
+<div><b>道具と材料</b>牛革、革包丁、定規、カッターマット</div>
+<div><b>裁断工程の説明</b>型紙に合わせて牛革を裁断します。</div>
+<div><b>概要（公開中の更新用）</b>革のコインケースの裁断方法を学ぶ入門講座です。</div>
+<div><b>概要（公開拒否用）</b>公開拒否確認用の未保存概要</div>
+<div><b>概要（非公開切り替え用）</b>非公開切り替え確認用の未保存概要</div>
+<div><b>別講座名</b>通しテスト03｜未公開下書き削除確認用</div>
+</div>
+<h2>判定と記録</h2>
+<p>No.01〜No.49は主講座、No.50〜No.53は別講座を使用する。No.は操作順、A番号は受入条件。「部分」は関連する行を合わせて判定することを示す。各行の期待結果を全て確認できたらOK、不一致はNGとして備考に実際の表示や差分を記す。確認が残る行は未実施とする。</p>
+<p>DBの行は4項目・公開状態・登録日時・更新日時を操作前後で比較する。確認方法は末尾参照。合格率はOK ÷ 判定済み（OK＋NG）。判定済み0件は「－」。通しテスト53件と別途確認6件は独立して集計する。</p>
+<p class="screen">通しテスト<span id="total"></span>件・別途確認6件。途中でも「PDFで保存」から印刷画面を開けます。送信先で「PDF に保存」を選択してください。</p>
+
+<small id="storage" class="screen">入力はこのブラウザに自動保存されます。NGの場合は実際の動作を備考に記録してください。</small>
+</header>
+</div>
+<aside><div class="bar">
+<div class="counts" role="status"><b>通しテスト</b><span id="done"></span><progress id="progress" value="0" aria-label="判定済み件数"></progress><span class="ok" id="ok"></span><span class="ng" id="ng"></span><span id="pending"></span><span id="rate"></span></div>
+<button id="exportBackup">バックアップを保存</button>
+<button id="importBackup">バックアップから復元</button>
+<button id="reset">入力をクリア</button><button id="pdf">PDFで保存</button>
+</div></aside>
+<dialog id="review" aria-labelledby="reviewTitle">
+<h2 id="reviewTitle">バックアップの照合と復元</h2>
+<pre id="comparison"></pre>
+<p>照合だけなら「キャンセル」で閉じてください。「復元する」を押すと現在の入力と保存データを置き換えます。</p>
+<footer><button id="cancelBackup" autofocus>キャンセル</button><button id="applyBackup">復元する</button></footer>
+</dialog>
+<main>
+<div id="cases"></div>
+<footer>
+<h2>別途確認する項目 <small>通しテストとは別集計</small></h2>
+<p>F07補足-01・F07補足-02は本書内の管理番号。HTTPの数値は機能仕様書の規定ではなく、現行実装の照合値。仕様上の案内と応答コードを分けて記録する。</p>
+<p>実測結果には画面・応答・差分を、備考・確認根拠には実行日、テストクラス名、メソッド名、実行結果や記録先を記入する。</p>
+
+<p><b>自動テストの参照例</b>　CoursePublicationTest の該当メソッド。実行した範囲と結果を記録し、未確認の操作は未実施として残す。</p>
+<p>A13　deletionUsesSavedTitleAndRejectsPublicationAfterOpeningEdit<br>A15　publicPagesDistinguishEmptyPublishedPrivateAndDeletedCourses<br>A17・F07補足-01・02　unavailablePublicDataOffersRetryWithoutExposingInternals</p>
+<div class="counts extra-counts" role="status"><b>別途確認</b><span id="extra-done"></span><progress id="extra-progress" value="0" aria-label="判定済み件数"></progress><span class="ok" id="extra-ok"></span><span class="ng" id="extra-ng"></span><span id="extra-pending"></span><span id="extra-rate"></span></div>
+<div class="scroll"><table class="extra" aria-label="別途確認する項目"><colgroup><col><col><col><col><col><col></colgroup>
+<thead><tr><th>番号・分類</th><th>確認方法・理由</th><th>期待結果</th><th>判定</th><th>実測結果</th><th>備考・確認根拠</th></tr></thead>
+<tbody id="extraRows"></tbody></table></div>
+<div class="checks">
+<h2>DB・HTTPの照合方法</h2>
+<p>A5:SQL Mk-2 の参照用接続で環境を確認する。発行前は講座名で照合。発行後は<b>《実際の講座ID》を山括弧ごと主講座（No.09）または別講座（No.51）の数値IDに置き換える。</b> 操作前後の値または記録先を備考に残す。</p>
+<pre>-- 発行前は名前で照合。開始前、確認画面、書き直し後はいずれも0行
+SELECT id, title FROM courses
+WHERE title IN ('通しテスト02｜革のコインケース', '通しテスト03｜未公開下書き削除確認用');
+
+-- 登録後はIDで照合。削除前は1行、物理削除後は0行
+SELECT id, title, summary, tools_and_materials, cutting_instructions,
+       publication_status, created_at, updated_at
+FROM courses WHERE id = 《実際の講座ID》;
+
+-- A14 の比較用。受講者側は PUBLIC の行のみを照合
+SELECT id, title, publication_status, created_at FROM courses ORDER BY created_at DESC, id DESC;</pre>
+<p>PRIVATE は非公開、PUBLIC は公開中。確認・書き直し・キャンセル・拒否では両日時を含めて不変。A23はタブBの保存直後を基準とする。日時の精度内で違いが判定できない場合は時刻を離して再確認する。</p>
+<p>ブラウザの開発者ツールで「ネットワーク」を開き、文書リクエストの応答を確認する。主講座の詳細URLはNo.33を参照。仕様書は0件・取得失敗・不存在の表示を区別し、失敗時の再試行や一覧への戻り先を求めている。</p>
+<p><b>現行実装のHTTPステータス</b>　正常取得（0件含む）は200、非公開・削除済み・不存在・不正IDは404。一覧・詳細の取得失敗は一時的な利用不能なら503、その他のデータアクセス障害は500。</p>
+</div>
+</footer>
+</main>
+<script>
+const groups=[
+["新規登録・登録確認・書き直し",[
+["01","「講座管理」から「新規登録」を押す。","「新規講座登録」が開き、講座名のみ必須、他の3項目は任意と分かる。","A02（部分）","正常系"],
+["02","概要に保存用の文を入れ、講座名は空で「確認する」。管理一覧と登録前のSELECTも照合する。","講座名の直下に「講座名を入力してください。」。概要は残り、登録確認には進まず、登録もされない。","A02（部分）","異常系"],
+["03","講座名を半角スペースのみ、次に全角スペースのみとして毎回「確認する」。各回、登録前のSELECTで件数を確認する。","どちらも未入力と判定される。同じ画面でエラーが出て登録されない。講座名は単一行のため改行は概要で試す。","A02（部分）","異常系"],
+["04","主講座の4項目を入力し「確認する」。別タブで管理一覧と登録前の照合結果を確認する。","「登録確認」に入力した4項目が文字で表示される。編集欄はなく、管理一覧にもDBにも新しい行はない。","A18（部分）","正常系"],
+["05","「書き直す」を押す。登録前の照合を繰り返す。","「新規講座登録」に4項目がそのまま戻る。まだ登録されていない。","A18（部分）","正常系"]]],
+["下書き登録・管理一覧・内容確認",[
+["06","講座名を残し、概要・道具と材料・裁断工程の説明を全て消して「確認する」。登録前のSELECTで照合する。","「登録確認」で講座名が一致し、任意3項目はそれぞれ「未入力」。この時点では登録されない。","A01（部分）","正常系"],
+["07","「下書き登録する」を1回押す。","「講座管理」に戻り、対象が1件だけ「非公開」で追加される。","A01（部分）","正常系"],
+["08","別タブで「公開講座一覧」を開き直す。","登録した主講座が受講者側に表示されない。","A01（部分）","正常系"],
+["09","管理一覧で主講座の「確認・編集」を押し、URLのIDを上部の主講座欄に記録する。主講座IDで保存行を取得する。","「登録内容の確認・編集」で講座名と非公開状態が一致する。任意3欄は空で、DBにも「未入力」の文字はない。","A03（部分）","正常系"],
+["10","別タブの管理一覧で公開中と非公開の両方を探す。比較用の公開講座も「確認・編集」で開き、参照だけして閉じる。","両状態が同じ一覧に並び、選んだ公開講座のID・保存済み4項目・公開状態が一致する。主講座の編集タブは残る。","A03（部分）","正常系"]]],
+["非公開講座の編集・編集確認・書き直し",[
+["11","主講座の講座名を空にして「確認する」。保存行を前後で比較する。","講座名欄に「講座名を入力してください。」。編集確認に進まず、保存済みの行は変わらない。","A02（部分）","異常系"],
+["12","講座名を主講座名＋「（仮）」にし、残り3欄にテストデータを入れて「確認する」。保存行も照合する。","「編集確認」に仮の講座名と他の3項目が文字で表示される。DBは元の講座名と空の3項目のまま。","A19（部分）","正常系"],
+["13","「書き直す」を押す。別タブで管理一覧から同じIDの「確認・編集」を開き、DBと照合後に別タブだけ閉じる。","元のタブは変更後の4項目を保持。別タブは変更前の内容で、DBの行も変わらない。","A19（部分）","正常系"],
+["14","講座名から「（仮）」を除き、概要だけを空欄にして「確認する」。","「編集確認」で概要だけが「未入力」。講座名・道具と材料・裁断工程の説明は入力どおり。","A04（部分）","正常系"],
+["15","「保存する」を押し、戻った編集画面を再読み込みする。","同じIDで非公開のまま。概要は空で「未入力」は保存されない。他の3項目は確認した値と一致する。","A04（部分）","正常系"]]],
+["公開前の入力チェック",[
+["16","概要だけ空の保存済み行を控え、編集せず「公開する」。","ダイアログは開かず、編集画面の概要欄に「概要を入力してください。」。他の欄には不足エラーが出ない。","A05（部分）","異常系"],
+["17","管理一覧から同じIDを再度開き、DBの行を比較する。","非公開で概要は空のまま。4項目・登録日時・更新日時が拒否前と一致する。","A05（部分）","異常系"],
+["18","概要に改行のみ、道具と材料に全角空白のみ、裁断工程に半角空白のみを入れ「確認する」→「保存する」。保存後の行を控える。","確認画面で3項目とも「未入力」。非公開のまま3欄が空で保存される。この保存後の行を比較基準とする。","A05（部分）","正常系"],
+["19","編集せずに再び「公開する」。保存行と照合する。","ダイアログは開かない。概要・道具と材料・裁断工程の説明の各欄に不足が同時に表示され、DBの行は変わらない。","A05（部分）","異常系"],
+["20","概要に公開拒否用の文を入れ、保存せず「公開する」。","ダイアログは開かず「先に保存するか、変更を取り消してください」と表示。保存済み3項目の不足案内より優先される。","A21（部分）","異常系"],
+["21","再読み込みせず入力欄と公開状態を確認し、保存行と比較する。","入力途中の概要は残り、非公開を維持。DBでは概要を含む3項目は空で、両日時も変わらない。","A21（部分）","異常系"],
+["22","概要を保存用に置き換え、他の3項目も例どおりにして「確認する」→「保存する」。管理一覧から同じIDを開き直してDBと照合する。","同じIDに4項目が揃い、非公開のまま。入力値と保存値が一致する。","A05・A21（部分）","正常系"],
+["23","非公開の主講座の保存済み4項目と両日時を控える。概要を「公開拒否確認用の未保存概要」に替え、保存せず「公開する」。DBと照合する。","ダイアログは開かず「先に保存するか、変更を取り消してください」と表示。入力途中の概要を保持。非公開のまま、保存済み4項目・登録日時・更新日時は不変。","A21","異常系"]]],
+["公開確認ダイアログ・キャンセル",[
+["24","保存済みの行を控える。編集せず「公開する」を押す。DBの行を比較する。","「公開状態の変更」が開く。主講座名と変更先「公開中」、「キャンセル」「変更する」が表示される。DBは未変更。","A20（部分）","正常系"],
+["25","「キャンセル」を押し、入力欄とDBを確認する。","ダイアログが閉じ、同じ編集画面に留まる。4項目、非公開状態、DBの行は変わらない。","A20（部分）","正常系"]]],
+["別タブで変更された場合の公開拒否",[
+["26","同じ主講座の編集URLをタブA・Bで開き、IDを照合する。Aで「公開する」。","両タブとも同一ID・非公開・4項目保存済み。Aだけに公開確認が開き、まだ公開されない。","A23（部分）","正常系"],
+["27","Aを開いたまま、Bで概要を消し「確認する」→「保存する」。保存後の行と更新日時を控える。","Bの確認では概要が「未入力」。保存後は概要が空の非公開講座になり、Aのダイアログは残る。","A23（部分）","正常系"],
+["28","Aで「変更する」を押す。Aの内容を保存しない。","最新の保存値で公開が拒否され、概要欄に不足が案内される。非公開のままで、公開成功の表示は出ない。","A23（部分）","異常系"],
+["29","Bを再読み込みし、保存直後のDB行と照合する。別タブで受講者向け「公開講座一覧」を開き直し、主講座を探す。","概要は空で、Bの保存内容・公開状態・登録日時・更新日時が変わらない。受講者側にも表示されない。","A23（部分）","異常系"],
+["30","復旧手順　古いAを閉じ、管理一覧から主講座を開き直す。概要を保存用に戻し「確認する」→「保存する」。保存後に再読み込みする。","再読み込み後も同じIDで4項目が揃い、非公開。ここまで復旧してから次章へ進む。","A23（部分）","正常系"]]],
+["公開・受講者側への反映",[
+["31","未編集の状態で「公開する」。講座名と「公開中」を確認し「変更する」。保存行を前後で比較する。","同じIDの編集画面に「講座を公開しました。」と「公開中」。DBは公開状態と更新日時だけが更新される。","A06（部分）","正常系"],
+["32","別タブで受講者向けトップ「/」を開き「公開講座一覧を見る」を押す。","「公開講座一覧」へ移動し、主講座の講座名と保存用の概要が表示される。","A06（部分）","正常系"],
+["33","主講座の「講座詳細を見る」を押し、詳細URLを上部に控える。IDと4項目をDBと照合する。","URL末尾は主講座ID。講座名・概要・道具と材料・裁断工程の説明が保存済みの4項目と一致する。","A06（部分）","正常系"],
+["34","「公開講座一覧に戻る」を押す。","公開講座一覧に戻り、対象講座を引き続き確認できる。","A06（部分）","正常系"]]],
+["公開中の講座の編集",[
+["35","管理側で主講座の概要を空欄にして「確認する」。保存行も照合する。","概要欄にエラーが出て編集確認には進まない。空欄と他の入力値は保持され、公開中のままDBは変わらない。","A07（部分）","異常系"],
+["36","受講者側で控えた詳細URLを開き直す。","変更前の保存用の概要が表示される。","A07（部分）","異常系"],
+["37","管理側で概要を公開中の更新用に替え、4項目を揃えて「確認する」。管理側の編集確認を開いたまま、別タブで主講座の受講者向け詳細を再読み込みする。","編集確認に更新用の概要が表示される。確定前の詳細ページは旧概要のまま。","A08（部分）","正常系"],
+["38","管理側の編集確認に戻り「保存する」。戻った編集画面を再読み込みし、保存行を前後で比較する。","同じIDで公開中のまま、更新用の概要が保存される。登録日時と残り3項目は不変。","A08（部分）","正常系"],
+["39","受講者側の一覧と詳細を開き直す。","両方に更新後の概要が表示される。詳細の他の3項目も正しい。","A08（部分）","正常系"]]],
+["非公開への切り替え",[
+["40","管理側で概要を非公開切り替え用の文に替え、保存せず「非公開にする」。DBの行も照合する。","未保存でも確認が開き、保存済みの主講座名と変更先「非公開」、両ボタンが表示される。DBは変わらない。","A20（部分）","正常系"],
+["41","「キャンセル」を押す。DBの行も照合する。","同じ画面でダイアログが閉じ、編集中の概要は残る。公開中でDBの概要は更新用のまま。両日時も不変。","A20（部分）","正常系"],
+["42","未保存のまま再度「非公開にする」→「変更する」。DBの行も照合する。","「講座を非公開にしました。」と「非公開」が表示される。DBは状態と更新日時だけが変わる。","A09・A22（部分）","正常系"],
+["43","管理一覧から同じIDの「確認・編集」を開く。","非公開でも管理側に残る。概要は公開中に保存した更新用の文で、未保存の文は反映されない。他の3項目も不変。","A22（部分）","正常系"],
+["44","受講者側の「公開講座一覧」を開き直す。","主講座が一覧から消える。","A09（部分）","正常系"],
+["45","控えた詳細URLを直接開き、応答を照合してから「公開講座一覧に戻る」を押す。","「講座が見つかりません」と「公開講座一覧に戻る」が表示され、内容は見えず一覧へ戻れる。","A09（部分）","異常系"]]],
+["削除確認・キャンセル・削除",[
+["46","管理側で主講座IDと非公開状態を再確認し「削除」を押す。DBの行も照合する。","「講座の削除」に保存済みの主講座名と「キャンセル」「削除する」。まだ削除されない。","A11・A12（部分）","正常系"],
+["47","「キャンセル」を押し、管理一覧でも確認する。DBの行も照合する。","同じ編集画面に留まり、内容と状態は不変。管理一覧とDBに同じIDが残る。","A12（部分）","正常系"],
+["48","主講座を開き直し「削除」。名前とIDを照合し「削除する」。一覧を再読み込みし、主講座IDと比較用講座の行を照合する。","「講座管理」に戻り「講座を削除しました。」。再読み込みしても一覧になく、ID照合は0行。比較用講座は変わらない。","A11（部分）","正常系"],
+["49","削除後に控えた詳細URLを直接開く。応答を照合する。「公開講座一覧に戻る」を押す。","講座の内容は表示されず、公開講座一覧に戻れる。","A11（部分）","異常系"]]],
+["未公開の下書きの削除・不存在確認",[
+["50","「講座管理」→「新規登録」。別講座名だけで「確認する」→「下書き登録する」。","別講座が非公開で1件追加される。以降、公開操作はしない。","A10（部分）","正常系"],
+["51","別講座の「確認・編集」を開き、URLのIDを別講座欄に記録。「削除」を押す。","主講座と別のID。確認に別講座の正しい講座名が表示される。","A10（部分）","正常系"],
+["52","別講座のIDと名前を確認し「削除する」。管理一覧を再読み込みし、別講座IDでDBを照合する。","管理一覧に戻り、再読み込み後も別講座は表示されない。DBで別講座IDの行が0件になる。","A10（部分）","正常系"],
+["53","DBにない別講座IDで /courses/{id} を直接開く。応答を照合し「公開講座一覧に戻る」を押す。","「講座が見つかりません」と「公開講座一覧に戻る」が表示される。講座内容は出ず、一覧へ戻れる。","A16（部分）","異常系"]]]
+];
+const extras=[
+["A13","公開中の削除拒否","異常系","隔離環境で非公開講座の削除確認を開いた後に対象を公開し、同じIDに削除要求を送る。応答とDBを照合する。","公開中は削除ボタンが出ないため。","サーバーが「公開中の講座は削除できません。先に非公開にしてください。」と案内し、講座の内容と公開状態を維持する。"],
+["A14","既定の並び順","正常系","登録日時が異なる講座と同時刻の複数講座を用意。編集・公開切り替えの前後で管理・受講者の両一覧と末尾のSELECTを照合する。","同時刻の比較用データが必要。","登録日時の降順、同時刻はID降順。編集・公開切り替えで登録日時は変わらず、受講者側は公開中だけが同じ順に並ぶ。"],
+["A15","公開講座0件","境界値","非公開講座だけの隔離環境で /courses を開き、画面と応答を確認する。","通常の通しテストでは比較用の公開講座が必要。","正常な一覧に「公開中の講座はありません。」と表示。取得失敗や再試行の案内は出ない。<br>実装値　HTTP 200"],
+["A17","公開講座一覧の取得失敗","異常系","隔離した自動テストで一覧取得時にDB接続障害を模擬。/courses の応答・本文・リンク先を確認する。","実際のDBを停止せず障害を再現するため。","「公開講座一覧を取得できませんでした」と表示。0件の案内や内部情報は出ない。「再試行する」は /courses、「トップページに戻る」は / 。<br>実装値　接続障害はHTTP 503"],
+["F07補足-01","不正な形式の講座ID","異常系","次のURLを直接開き、各応答と戻り先を確認する。<br>/courses/abc<br>/courses/1.5<br>/courses/-1<br>/courses/0<br>/courses/999999999999999999999999","発行済みIDでの操作と分けるため。","全例で「講座が見つかりません」と「公開講座一覧に戻る」（/courses）が表示される。講座内容、内部例外、スタックトレースは表示しない。<br>実装値　HTTP 404"],
+["F07補足-02","公開講座詳細の取得失敗","異常系","隔離した自動テストで詳細取得時にタイムアウトと一時的でないデータ取得例外を再現。/courses/{id} の応答・本文・リンク先を確認する。","障害の種類を制御する必要がある。","「講座情報を取得できませんでした」と表示。不存在・非公開の表示とは区別する。同じIDに再試行でき、一覧に戻れる。講座内容・内部例外・SQL・接続情報は出ない。<br>実装値　タイムアウトは503、後者は500"]
+];
+const el=id=>document.getElementById(id);
+const key='kawatelier-test-v15-53cases:'+location.pathname;
+function choiceCell(id,label){
+ const buttons=['OK','NG','未実施'].map(v=>
+  '<label class="'+v.toLowerCase()+'"><input type="radio" name="r'+id+'" value="'+v+'" aria-label="'+label+' '+v+'">'+v+'</label>'
+ ).join('');
+ return '<td><div class="choices">'+buttons+'</div><strong class="print"></strong></td>';
+}
+function noteCell(id,label){
+ return '<td><textarea id="'+id+'" aria-label="'+label+'" rows="2"></textarea></td>';
+}
+for(const [g,[title,items]] of groups.entries()){
+ const body=items.map(([n,action,expected,ref,kind])=>
+  '<tr data-no="'+n+'"><th scope="row">'+n+'</th><td><span class="kind">'+kind+'</span>'+action+'</td><td>'+expected+'</td><td>'+ref+'</td>'+
+  choiceCell(n,'No.'+n)+noteCell('memo'+n,'No.'+n+' 備考')+'</tr>'
+ ).join('');
+ const resetStep=g===3?'<p class="resume"><b>No.23の判定後、No.24の前に</b>　入力途中の概要を保存せず、管理一覧から同じ主講座の「確認・編集」を開き直す。未保存の変更が破棄され、No.22の保存済み4項目と非公開状態に戻ったことを確認する。</p>':'';
+ el('cases').insertAdjacentHTML('beforeend',
+  '<section class="'+([0,2,3,5,7,9].includes(g)?'newpage':'')+'"><h2><span>'+String(g+1).padStart(2,'0')+'</span>'+title+
+  '</h2><div class="scroll"><table aria-label="'+title+'"><colgroup><col><col><col><col><col><col></colgroup>'+
+  '<thead><tr><th>No.</th><th>分類・操作</th><th>期待結果</th><th>関連する<br>受入条件ID</th><th>実測結果</th><th>備考・NGの内容</th></tr></thead><tbody>'+body+'</tbody></table></div>'+resetStep+'</section>');
+}
+el('extraRows').innerHTML=extras.map(([id,name,kind,method,reason,expected])=>
+ '<tr data-id="'+id+'"><th scope="row">'+id+'<br>'+name+'<br><span class="kind">'+kind+'</span></th><td>'+method+
+ '<div class="reason">別途確認の理由　'+reason+'</div></td><td>'+expected+'</td>'+choiceCell(id,id)+
+ noteCell('actual-'+id,id+' 実測結果')+noteCell('evidence-'+id,id+' 備考・確認根拠')+'</tr>'
+).join('');
+const fields=[...document.querySelectorAll('.fields input, textarea')];
+const rows=[...document.querySelectorAll('#cases tbody tr')];
+const extraRows=[...el('extraRows').rows];
+el('total').textContent=rows.length;
+for(const field of fields){
+ const copy=document.createElement('span');
+ copy.className='print';
+ field.after(copy);
+}
+function storageError(){
+ el('storage').textContent='自動保存が利用できません。PDF保存までこのタブを閉じないでください。';
+}
+function summarize(items,prefix){
+ const results=items.map(row=>{
+  const value=row.querySelector(':checked')?.value || '未実施';
+  row.dataset.result=value;
+  row.querySelector('strong').textContent=value;
+  return value;
+ });
+ const ok=results.filter(v=>v==='OK').length;
+ const ng=results.filter(v=>v==='NG').length;
+ const done=ok+ng;
+ const output=id=>el(prefix+id);
+ output('done').textContent='判定済み '+done+' / '+items.length;
+ output('progress').max=items.length;
+ output('progress').value=done;
+ output('ok').textContent='OK '+ok;
+ output('ng').textContent='NG '+ng;
+ output('pending').textContent='未実施 '+(items.length-done);
+ output('rate').textContent='合格率 '+(done?(ok/done*100).toFixed(1)+'%':'－');
+ return results;
+}
+function refresh(save){
+ const values={results:summarize(rows,''),extraResults:summarize(extraRows,'extra-')};
+ fields.forEach(f=>{
+  values[f.id]=f.value;
+  f.nextElementSibling.textContent=f.value || (f.tagName==='INPUT'?'未記入':'');
+ });
+ if(save)try{localStorage.setItem(key,JSON.stringify(values))}catch{storageError()}
+ return values;
+}
+function restore(values){
+ fields.forEach(f=>f.value=values[f.id]||'');
+ for(const [items,results] of [[rows,values.results],[extraRows,values.extraResults]]){
+  items.forEach((row,i)=>row.querySelectorAll('input').forEach(r=>r.checked=r.value===(results?.[i] || '未実施')));
+ }
+ refresh(false);
+}
+try{restore(JSON.parse(localStorage.getItem(key))||{})}catch{restore({});storageError()}
+document.addEventListener('input',()=>refresh(true));
+window.addEventListener('beforeprint',()=>refresh(false));
+const basicFields=fields.filter(f=>f.tagName==='INPUT');
+const caseIds=groups.flatMap(([,items])=>items.map(([number,,,condition])=>({number,condition})));
+const extraIds=extras.map(([id])=>id);
+const format={formatVersion:1,documentName:document.title,specVersion:'1.5',caseCount:53,extraCount:6};
+function makeBackup(v,now){
+ return {...format,exportedAt:now.toISOString(),
+  basic:Object.fromEntries(basicFields.map(f=>[f.id,v[f.id]])),
+  cases:caseIds.map((item,i)=>({...item,result:v.results[i],memo:v['memo'+item.number]})),
+  extras:extraIds.map((id,i)=>({id,result:v.extraResults[i],actual:v['actual-'+id],evidence:v['evidence-'+id]}))};
+}
+el('exportBackup').onclick=()=>{
+ const now=new Date();
+ const pad=n=>String(n).padStart(2,'0');
+ const stamp=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds());
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(makeBackup(refresh(false),now),null,2)],{type:'application/json'}));
+ a.download='KAWATELIER_テスト結果_v1.5_'+stamp+'.json';
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+};
+function decodeBackup(data){
+ function check(ok){if(!ok)throw new Error('invalid backup')}
+ function keys(obj,names){
+  check(obj && typeof obj==='object' && !Array.isArray(obj) &&
+   Object.keys(obj).length===names.length && names.every(k=>Object.hasOwn(obj,k)));
+ }
+ keys(data,[...Object.keys(format),'exportedAt','basic','cases','extras']);
+ for(const [k,v] of Object.entries(format))check(data[k]===v);
+ check(typeof data.exportedAt==='string' && new Date(data.exportedAt).toISOString()===data.exportedAt);
+ keys(data.basic,basicFields.map(f=>f.id));
+ const values={results:[],extraResults:[],...data.basic};
+ function ordered(list,ids,keyName){
+  check(Array.isArray(list) && list.length===ids.length);
+  const map=new Map(list.map(item=>[item[keyName],item]));
+  check(map.size===ids.length && ids.every(id=>map.has(id)));
+  return ids.map(id=>map.get(id));
+ }
+ ordered(data.cases,caseIds.map(c=>c.number),'number').forEach((c,i)=>{
+  keys(c,['number','condition','result','memo']);
+  check(c.condition===caseIds[i].condition);
+  values.results.push(c.result);
+  values['memo'+c.number]=c.memo;
+ });
+ for(const c of ordered(data.extras,extraIds,'id')){
+  keys(c,['id','result','actual','evidence']);
+  values.extraResults.push(c.result);
+  values['actual-'+c.id]=c.actual;
+  values['evidence-'+c.id]=c.evidence;
+ }
+ for(const result of [...values.results,...values.extraResults])check(['OK','NG','未実施'].includes(result));
+ // 入力要素による日付の消失や改行の変換も、画面に反映する前に検出する。
+ for(const f of fields){
+  const copy=f.cloneNode(false);
+  check(typeof values[f.id]==='string');
+  copy.value=values[f.id];
+  check(copy.value===values[f.id]);
+ }
+ return values;
+}
+function preview(data,next){
+ const current=refresh(false);
+ const original=localStorage.getItem(key);
+ function counts(list){
+  return list.length+'件　'+['OK','NG','未実施'].map(v=>v+' '+list.filter(x=>x===v).length).join(' ／ ');
+ }
+ function info(label,v){
+  return [label+'　主講座ID '+(v.course||'未入力')+'　別講座ID '+(v.draft||'未入力'),
+   '通常 '+counts(v.results),'別途 '+counts(v.extraResults)].join('\n');
+ }
+ const changed=id=>current[id]!==next[id];
+ const basics=basicFields.filter(f=>changed(f.id)).length;
+ const normal=caseIds.filter(({number},i)=>changed('memo'+number)||current.results[i]!==next.results[i]).length;
+ const extra=extraIds.filter((id,i)=>changed('actual-'+id)||changed('evidence-'+id)||current.extraResults[i]!==next.extraResults[i]).length;
+ const total=basics+normal+extra;
+ el('comparison').textContent=[
+  '出力日時　'+new Date(data.exportedAt).toLocaleString('ja-JP',{timeZoneName:'short'}),
+  info('現在',current),info('復元予定',next),
+  '差分 合計 '+total+'件（基本情報 '+basics+'項目、通常 '+normal+'行、別途 '+extra+'行）',
+  total?'内容に違いがあります。':'現在の入力内容と一致しています'
+ ].join('\n\n');
+ const dialog=el('review');
+ el('applyBackup').onclick=()=>{
+  try{
+   if(localStorage.getItem(key)!==original || JSON.stringify(refresh(false))!==JSON.stringify(current)){
+    dialog.close();
+    alert('照合中にデータが変わりました。現在の保存内容を確認して再度照合してください。');
+    return;
+   }
+   // 既存キーへの書き込みが成功した場合だけ画面を切り替える。
+   localStorage.setItem(key,JSON.stringify(next));
+  }catch{
+   alert('保存できませんでした。復元前のデータは維持されています。');
+   return;
+  }
+  restore(next);
+  dialog.close();
+ };
+ dialog.showModal();
+}
+el('cancelBackup').onclick=()=>el('review').close();
+el('importBackup').onclick=()=>{
+ // 文書の自動保存イベントからファイル選択を分離する。
+ const picker=document.createElement('input');
+ picker.type='file';
+ picker.accept='.json,application/json';
+ picker.onchange=async()=>{
+  if(!picker.files.length)return;
+  let data,next;
+  try{
+   data=JSON.parse(await picker.files[0].text());
+   next=decodeBackup(data);
+  }catch{
+   alert('読み込めません。KAWATELIER v1.5 のバックアップ形式、件数、番号、入力値を確認してください。');
+   return;
+  }
+  try{preview(data,next)}catch{alert('保存領域を確認できないため復元を中止しました。')}
+ };
+ picker.click();
+};
+el('pdf').onclick=()=>window.print();
+el('reset').onclick=()=>{
+ if(!confirm('この53件版の実施者情報・講座情報と、通しテスト・別途確認の判定、実測結果、備考をすべて消去しますか？'))return;
+ restore({});
+ refresh(true);
+};
+</script>
+</body>
+</html>

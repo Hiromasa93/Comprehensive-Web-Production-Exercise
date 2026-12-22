@@ -13,6 +13,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -102,7 +103,7 @@ class CoursePublicationTest {
         assertEquals("講座", saved(1).getTitle());
         var controller = new CourseController(service);
         assertEquals(404, assertThrows(ResponseStatusException.class,
-                () -> controller.showPublicCourse(1L, new ExtendedModelMap())).getStatusCode().value());
+                () -> controller.showPublicCourse("1", new ExtendedModelMap(), null)).getStatusCode().value());
     }
 
     @Test void unpublishingDoesNotRequireMissingSavedFieldsToBeFilled() {
@@ -267,12 +268,16 @@ class CoursePublicationTest {
             assertTrue(invalid.body().contains("入力途中"));
 
             service.changePublicationStatus(1L, "PUBLIC", saved(1));
+            var publishedRow = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            assertEquals("PUBLIC", publishedRow.get("PUBLICATION_STATUS"));
             assertEquals(0, context.getBean(CourseMapper.class).deletePrivateCourse(1L));
             var delete = Map.of("_method", "DELETE", "publicationStatus", "PRIVATE");
             var blocked = post(client, list + "/1", delete);
             assertEquals(302, blocked.statusCode());
             var published = get(client, edit).body();
-            assertTrue(published.contains("公開中の講座は削除できません"));
+            assertTrue(published.contains("公開中の講座は削除できません。先に非公開にしてください。"));
+            assertEquals(publishedRow, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            System.out.println("A13 unchanged after DELETE " + publishedRow);
             assertFalse(published.contains("delete-course"));
             assertEquals("PUBLIC", status(1));
 
@@ -438,8 +443,8 @@ class CoursePublicationTest {
         }
     }
 
-    private org.springframework.context.ConfigurableApplicationContext startWeb() {
-        return new SpringApplicationBuilder(WebConfig.class).parent(context)
+    private org.springframework.context.ConfigurableApplicationContext startWeb(Class<?>... extraConfig) {
+        return new SpringApplicationBuilder(WebConfig.class).sources(extraConfig).parent(context)
                 .properties(Map.of("server.port", "0", "spring.mvc.hiddenmethod.filter.enabled", "true",
                         "spring.config.location", "optional:classpath:/publication-http-test.properties",
                         "spring.main.banner-mode", "off", "logging.level.root", "WARN"))
@@ -593,6 +598,206 @@ class CoursePublicationTest {
             var hiddenDetail = get(client, base + "/courses/1");
             assertEquals(404, hiddenDetail.statusCode());
             assertTrue(hiddenDetail.body().contains("講座が見つかりません"));
+        }
+    }
+
+    @Test void courseOrderSurvivesEditsAndVisibilityChanges() throws Exception {
+        // ID 1 and 2 already have fixed timestamps in setUp. The larger IDs are not the newest.
+        jdbc.update("UPDATE courses SET publication_status='PUBLIC', updated_at=created_at WHERE id=1");
+        jdbc.update("UPDATE courses SET summary='概要2', tools_and_materials='革', cutting_instructions='裁断' WHERE id=2");
+        jdbc.update("""
+                INSERT INTO courses(id,title,summary,tools_and_materials,cutting_instructions,publication_status,created_at)
+                VALUES (5,'同時刻5','概要5','革','裁断','PUBLIC',TIMESTAMP '2026-01-02 00:00:00'),
+                       (7,'同時刻7','概要7','革','裁断','PUBLIC',TIMESTAMP '2026-01-02 00:00:00'),
+                       (3,'最新3','概要3','革','裁断','PUBLIC',TIMESTAMP '2026-01-03 00:00:00')
+                """);
+        var created = jdbc.queryForList("SELECT id, created_at FROM courses ORDER BY id");
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM courses WHERE id IN (2,5,7) "
+                + "AND created_at=TIMESTAMP '2026-01-02 00:00:00'", Integer.class));
+        System.out.println("A14 fixed dates " + created);
+        try (var web = startWeb()) {
+            var client = HttpClient.newHttpClient();
+            String base = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort();
+            var all = List.of(3L, 7L, 5L, 2L, 1L);
+            var visible = List.of(3L, 7L, 5L, 1L);
+            assertOrder("initial", client, base, all, visible);
+
+            var edit = saved(1);
+            edit.setSummary("最古の講座を更新");
+            assertTrue(service.updateCourse(1L, edit).fieldErrors().isEmpty());
+            assertEquals("最古の講座を更新", saved(1).getSummary());
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM courses WHERE id=1 AND updated_at>created_at", Integer.class));
+            assertEquals(created, jdbc.queryForList("SELECT id, created_at FROM courses ORDER BY id"));
+            assertOrder("edited 1", client, base, all, visible);
+
+            assertNull(service.changePublicationStatus(2L, "PUBLIC", saved(2)).errorMessage());
+            assertEquals(created, jdbc.queryForList("SELECT id, created_at FROM courses ORDER BY id"));
+            assertOrder("published 2", client, base, all, all);
+
+            assertNull(service.changePublicationStatus(7L, "PRIVATE", saved(7)).errorMessage());
+            assertEquals(created, jdbc.queryForList("SELECT id, created_at FROM courses ORDER BY id"));
+            assertOrder("unpublished 7", client, base, all, List.of(3L, 5L, 2L, 1L));
+        }
+    }
+
+    private void assertOrder(String stage, HttpClient client, String base,
+                             List<Long> all, List<Long> visible) throws Exception {
+        String select = "SELECT id, title, publication_status, created_at FROM courses";
+        String order = " ORDER BY created_at DESC, id DESC";
+        var adminSql = jdbc.query(select + order, (rs, i) -> rs.getLong("id"));
+        var publicSql = jdbc.query(select + " WHERE publication_status = 'PUBLIC'" + order, (rs, i) -> rs.getLong("id"));
+        var mapper = context.getBean(CourseMapper.class);
+        assertEquals(all, adminSql);
+        assertEquals(visible, publicSql);
+        assertEquals(all, mapper.findAllCourses().stream().map(c -> c.getId()).toList());
+        assertEquals(visible, mapper.findPublicCourses().stream().map(c -> c.getId()).toList());
+        assertEquals(all, service.findAllCourses().stream().map(c -> c.getId()).toList());
+        assertEquals(visible, service.findPublicCourses().stream().map(c -> c.getId()).toList());
+        var adminHtml = courseLinks(get(client, base + "/admin/courses"), "/admin/courses/([0-9]+)/edit");
+        var publicHtml = courseLinks(get(client, base + "/courses"), "/courses/([0-9]+)");
+        System.out.printf("A14 %s admin SQL=%s HTML=%s public SQL=%s HTML=%s%n",
+                stage, adminSql, adminHtml, publicSql, publicHtml);
+        assertEquals(all, adminHtml);
+        assertEquals(visible, publicHtml);
+    }
+
+    private static List<Long> courseLinks(HttpResponse<String> response, String path) {
+        assertEquals(200, response.statusCode());
+        return java.util.regex.Pattern.compile("href=\"" + path + "\"").matcher(response.body())
+                .results().map(match -> Long.valueOf(match.group(1))).toList();
+    }
+
+    @Test void publicPagesDistinguishEmptyPublishedPrivateAndDeletedCourses() throws Exception {
+        try (var web = startWeb()) {
+            var client = HttpClient.newHttpClient();
+            String list = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort() + "/courses";
+            jdbc.update("UPDATE courses SET title='非公開専用タイトル', summary='非公開専用概要' WHERE id=2");
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM courses WHERE publication_status='PRIVATE'", Integer.class));
+            var empty = get(client, list);
+            assertFalse(empty.body().contains("非公開専用"));
+            assertFalse(empty.body().contains("class=\"course-card__title\""));
+            assertFalse(empty.body().contains("course-card"));
+            assertFalse(empty.body().contains("取得できませんでした"));
+            assertTrue(courseLinks(empty, "/courses/([0-9]+)").isEmpty());
+            assertEquals(200, empty.statusCode());
+            assertTrue(empty.body().contains("公開中の講座はありません。"));
+            assertFalse(empty.body().contains("再試行する"));
+            assertNotFound(get(client, list + "/2"));
+            assertNotFound(get(client, list + "/99999"));
+            service.deleteCourse(2L);
+            assertNotFound(get(client, list + "/2"));
+
+            service.changePublicationStatus(1L, "PUBLIC", saved(1));
+            jdbc.update("UPDATE courses SET title='公開テスト', summary='公開概要' WHERE id=1");
+            jdbc.update("INSERT INTO courses(id,title,publication_status,created_at) VALUES "
+                    + "(3,'新しい公開講座','PUBLIC',TIMESTAMP '2026-02-01 00:00:00'),"
+                    + "(4,'非公開テスト','PRIVATE',CURRENT_TIMESTAMP)");
+            var page = get(client, list);
+            assertEquals(200, page.statusCode());
+            assertTrue(page.body().contains("公開概要"));
+            assertTrue(page.body().contains("新しい公開講座"));
+            assertTrue(page.body().indexOf("新しい公開講座") < page.body().indexOf("公開テスト"));
+            assertFalse(page.body().contains("非公開テスト"));
+            var detail = get(client, list + "/1");
+            assertEquals(200, detail.statusCode());
+            for (String value : List.of("公開テスト", "公開概要", "革", "道具", "裁断")) {
+                assertTrue(detail.body().contains(value));
+            }
+        }
+    }
+
+    private static void assertNotFound(HttpResponse<String> response) {
+        assertEquals(404, response.statusCode());
+        assertTrue(response.body().contains("講座が見つかりません"));
+        assertTrue(response.body().contains("href=\"/courses\">公開講座一覧に戻る"));
+        assertFalse(response.body().contains("下書き"));
+        assertFalse(response.body().contains("非公開専用"));
+        assertNoInternalDetails(response.body());
+        assertFalse(response.body().contains("course-detail__description"));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class ReadFailureConfig {
+        @Bean ReadProbe readProbe() { return new ReadProbe(); }
+
+        @Bean @Primary CourseService failingReads(CourseMapper mapper, ReadProbe probe) {
+            return new CourseService(mapper) {
+                @Override public List<com.example.taskapp.model.CourseSummary> findPublicCourses() {
+                    if (!probe.fail) return super.findPublicCourses();
+                    throw new CannotGetJdbcConnectionException("SELECT secret_test_value");
+                }
+
+                @Override public com.example.taskapp.model.CourseDetail findPublicCourseById(Long id) {
+                    probe.detailCalls.incrementAndGet();
+                    if (!probe.fail) return super.findPublicCourseById(id);
+                    if (id == 3L) {
+                        throw new org.springframework.dao.DataRetrievalFailureException("secret_test_value");
+                    }
+                    throw new org.springframework.dao.QueryTimeoutException("secret_test_value");
+                }
+            };
+        }
+    }
+
+    static class ReadProbe {
+        volatile boolean fail = true;
+        final java.util.concurrent.atomic.AtomicInteger detailCalls = new java.util.concurrent.atomic.AtomicInteger();
+    }
+
+    private static void assertNoInternalDetails(String body) {
+        for (String token : List.of("Whitelabel", "Exception", "stacktrace", "org.springframework",
+                "com.example.taskapp", "jdbc:", "password", "SELECT", "secret_test_value", "復旧用講座")) {
+            assertFalse(body.toLowerCase(Locale.ROOT).contains(token.toLowerCase(Locale.ROOT)), token);
+        }
+    }
+
+    @Test void unavailablePublicDataOffersRetryWithoutExposingInternals() throws Exception {
+        jdbc.update("UPDATE courses SET title='復旧用講座2',summary='概要2',tools_and_materials='革',"
+                + "cutting_instructions='裁断',publication_status='PUBLIC' WHERE id=2");
+        jdbc.update("INSERT INTO courses(id,title,summary,tools_and_materials,cutting_instructions,publication_status)"
+                + " VALUES (3,'復旧用講座3','概要3','革','裁断','PUBLIC')");
+        try (var web = startWeb(ReadFailureConfig.class)) {
+            var client = HttpClient.newHttpClient();
+            String list = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort() + "/courses";
+            var probe = web.getBean(ReadProbe.class);
+            for (String path : List.of("", "/2", "/3", "/" + Long.MAX_VALUE)) {
+                var response = get(client, list + path);
+                String body = response.body();
+                assertEquals(path.equals("/3") ? 500 : 503, response.statusCode(), path);
+                assertNoInternalDetails(body);
+                System.out.println("failure GET /courses" + path + " " + response.statusCode());
+                assertTrue(body.contains(path.isEmpty() ? "公開講座一覧を取得できませんでした" : "講座情報を取得できませんでした"));
+                assertTrue(body.contains("時間を置いて、もう一度お試しください。"));
+                assertTrue(body.contains("href=\"/courses" + path + "\">再試行する"));
+                assertTrue(body.contains(path.isEmpty() ? "href=\"/\">トップページに戻る"
+                        : "href=\"/courses\">公開講座一覧に戻る"));
+                for (String forbidden : List.of("公開中の講座はありません。", "講座が見つかりません",
+                        "下書き", "course-detail__description", "secret_test_value", "Exception", "SELECT", "Whitelabel")) {
+                    assertFalse(body.contains(forbidden), forbidden);
+                }
+            }
+            int beforeInvalidIds = probe.detailCalls.get();
+            for (String id : List.of("abc", "1.5", "-1", "0", "999999999999999999999999", "0x1", "+1")) {
+                var invalid = get(client, list + "/" + id);
+                assertNotFound(invalid);
+                assertEquals(beforeInvalidIds, probe.detailCalls.get());
+                System.out.println("invalid GET /courses/" + id + " " + invalid.statusCode() + " detailCalls=0");
+            }
+
+            // Remove the fault, then retry the same links against the real H2-backed mapper.
+            probe.fail = false;
+            var restored = get(client, list);
+            assertEquals(200, restored.statusCode());
+            assertTrue(restored.body().contains("復旧用講座2"));
+            assertTrue(restored.body().contains("復旧用講座3"));
+            for (String id : List.of("2", "3")) {
+                var retry = get(client, list + "/" + id);
+                assertEquals(200, retry.statusCode());
+                assertTrue(retry.body().contains("復旧用講座" + id));
+                assertTrue(retry.body().contains("概要" + id));
+                assertFalse(retry.body().contains("再試行する"));
+                System.out.println("retry GET /courses/" + id + " " + retry.statusCode());
+            }
         }
     }
 
