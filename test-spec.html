@@ -150,6 +150,22 @@ pre{background:#edeae1;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;
  .methods th,.methods td{padding:.7mm 1.3mm}
  .methods{margin:1mm 0}
 }
+.bugs{margin:24px 0 50px;border-top:2px solid var(--green)}
+.bugs table{margin:0}
+.bugs thead{background:var(--green);color:white;print-color-adjust:exact}
+.bugs th,.bugs td{text-align:center}
+.bugs th:first-child{width:10%}
+.bugs thead th:nth-child(2){width:15%}
+.bugs thead th:nth-child(3){width:20%}
+.bugs thead th:nth-child(5){width:8%}
+.bugs thead th:last-child{width:10%}
+.bugs tbody th,.bugs td:nth-child(2){white-space:nowrap}
+.bugs td:nth-child(3),.bugs td:nth-child(4){text-align:left}
+.bugs .scroll{margin:12px 0}
+@media print{
+ .bugs{break-before:page;break-inside:avoid;margin:0}
+ .bugs th,.bugs td{padding:2mm}
+}
 </style>
 </head>
 <body>
@@ -253,6 +269,20 @@ SELECT COUNT(*) AS total_count FROM courses;</pre>
 <p><b>現行実装のHTTPステータス</b>　正常取得（0件含む）は200、非公開・削除済み・不存在・不正IDは404。一覧・詳細の取得失敗は一時的な利用不能なら503、その他のデータアクセス障害は500。</p>
 </div>
 </footer>
+<section class="bugs" aria-labelledby="bugs-title">
+<h2 id="bugs-title">バグ一覧</h2>
+<p><b>開発中に発見された不具合と対応状況</b></p>
+<div class="scroll"><table aria-labelledby="bugs-title">
+<thead><tr><th>バグID</th><th>発見日</th><th>対象機能</th><th>内容</th><th>重大度</th><th>対応状況</th></tr></thead>
+<tbody>
+<tr><th scope="row">BUG001</th><td>2026/12/14以前</td><td>F04 講座の公開・非公開</td><td>編集内容に未保存の変更があると、公開中の講座を非公開に切り替えられなかった。</td><td>中</td><td>修正済み</td></tr>
+<tr><th scope="row">BUG002</th><td>2026/12/21以前</td><td>F07 公開講座の閲覧</td><td>公開講座一覧・講座詳細のデータ取得に失敗した際、取得失敗の案内と再試行リンクが用意されていなかった。</td><td>中</td><td>修正済み</td></tr>
+<tr><th scope="row">BUG003</th><td>2026/12/21以前</td><td>F07 公開講座の閲覧</td><td>講座詳細URLの講座IDに文字列などが指定された場合、公開講座一覧へ戻るための案内が不足していた。</td><td>中</td><td>修正済み</td></tr>
+</tbody></table></div>
+<p>※ 発見日の正確な記録が残っていないため、修正を含むコミットまたは修正後の動作確認記録に基づき、遅くとも発見されていた日を『以前』として記載しています。</p>
+<p>※ BUG002・BUG003は、機能仕様書とソースコードの照合によって判明した不具合です。</p>
+<p class="resume"><b>2026年12月21日～22日の実施結果</b><br>開発中に確認した上記3件はすべて修正済みです。修正後に実施した通常ブラウザ通しテスト53件および別途確認6件は、全59件が合格しました。</p>
+</section>
 </main>
 <script>
 const groups=[
