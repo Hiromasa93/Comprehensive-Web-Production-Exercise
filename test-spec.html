@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KAWATELIER ブラウザ通しテスト仕様書</title>
+<title>KAWATELIER テスト報告書</title>
 <style>
 *{box-sizing:border-box}
 :root{--green:#285143;--red:#a4332b;--line:#d9d6cc;--paper:#fffefa}
@@ -166,13 +166,45 @@ pre{background:#edeae1;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;
  .bugs{break-before:page;break-inside:avoid;margin:0}
  .bugs th,.bugs td{padding:2mm}
 }
+.support{margin-bottom:32px}
+.support thead{background:var(--green);color:white;print-color-adjust:exact}
+.support th,.support td{text-align:center;white-space:nowrap}
+.support .browsers th:first-child{width:23%}
+.support .browsers th:nth-child(2){width:17%}
+.support .browsers th:nth-child(3),.support .browsers th:nth-child(4){width:7%}
+.support .browsers td:last-child{text-align:left;white-space:normal;font-weight:normal}
+.support h3{color:var(--green);margin:12px 0 5px}
+@media print{
+ .support{margin:0;break-inside:avoid}
+ .support h2{margin:2mm 0 1mm;font-size:12pt}
+ .support h3{font-size:10pt;margin:1mm 0 .5mm}
+ .support p{margin:.5mm 0}
+ .support th,.support td{padding:.55mm 1mm}
+ .support table{break-inside:avoid}
+}
+.summary{break-inside:avoid}
+.summary table{min-width:540px;font-variant-numeric:tabular-nums}
+.summary thead{background:var(--green);color:white;print-color-adjust:exact}
+.summary th,.summary td{text-align:center;font-weight:normal}
+.summary th:first-child{width:34%;text-align:left}
+.summary thead th,.summary tfoot>* >*{font-weight:bold}
+.summary tfoot{background:#e4eee7;color:var(--green);print-color-adjust:exact}
+@media print{
+ aside{display:none}
+ header h1{margin:0 0 1mm}
+ header h2{margin:1mm 0 .5mm}
+ header .data{padding:1mm 2mm;row-gap:.5mm}
+ .summary table{min-width:0}
+ .summary th,.summary td{padding:.5mm 2mm}
+}
 </style>
 </head>
 <body>
 <div class="intro">
 <header>
-<h1>ブラウザ通しテスト仕様書</h1>
-<p>機能仕様書 v1.5 準拠　｜　機能・画面・入力境界・異常系　｜　ローカル環境　Spring Boot・Thymeleaf・MySQL（Docker）</p>
+<h1>KAWATELIER テスト報告書</h1>
+<p>機能仕様書 v1.5 準拠　｜　機能・画面・入力境界・異常系を確認　｜　<b>使用技術</b>　Spring Boot・Thymeleaf・MyBatis</p>
+<p><b>通常ブラウザ通しテスト</b>　MySQL（Docker）　｜　<b>別途確認・ブラウザ互換性確認</b>　H2（MySQL互換モード）</p>
 <div class="fields">
 <label>実施期間（開始日）<input type="date" id="date"></label>
 <label>実施期間（終了日）<input type="date" id="endDate"></label>
@@ -193,7 +225,7 @@ pre{background:#edeae1;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;
 <p>採用・実装時に確認　F10 講座の検索・絞り込み ／ F11 講座のソート（手動） ／ F12 ページネーション ／ F16 講座の一括操作</p>
 </div>
 <h3 style="font-size:1em;margin:0.5em 0 0">番号の見方</h3>
-<p>F番号は「KAWATELIER 機能仕様書 v1.5」第3章「機能一覧」（p.3）の機能ID、A番号は同資料の8.1「初回実装の受入条件」（p.10〜11）の確認IDを示します。No.は本テスト仕様書における操作順です。</p>
+<p>F番号は「KAWATELIER 機能仕様書 v1.5」第3章「機能一覧」（p.3）の機能ID、A番号は同資料の8.1「初回実装の受入条件」（p.10〜11）の確認IDを示します。No.は操作順です。</p>
 <p><b>準備</b>　隔離環境に比較用の公開中テスト講座を1件用意し、IDと4項目を控える。同名のテスト講座がないことを末尾のSELECTで確認する。管理・受講者は別タブで開き、操作対象は今回作る2件に限定する。</p>
 <nav><a href="http://localhost:8080/admin/courses" target="_blank" rel="noopener">講座管理 ↗</a><a href="http://localhost:8080/admin/courses/new" target="_blank" rel="noopener">新規講座登録 ↗</a><a href="http://localhost:8080/" target="_blank" rel="noopener">受講者向けトップ ↗</a><a href="http://localhost:8080/courses" target="_blank" rel="noopener">公開講座一覧 ↗</a></nav>
 <p class="print">基点　http://localhost:8080　　管理　/admin/courses　　新規　/admin/courses/new　　編集　/admin/courses/{id}/edit<br>受講者　/　→　/courses　→　/courses/{id}　　{id} は発行された講座IDに置換する。</p>
@@ -209,9 +241,20 @@ pre{background:#edeae1;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;
 <div><b>別講座名</b>通しテスト03｜未公開下書き削除確認用</div>
 </div>
 <h2>判定と記録</h2>
-<p>No.01〜No.49は主講座、No.50〜No.53は別講座を使用する。No.は操作順、A番号は受入条件。「部分」は関連する行を合わせて判定することを示す。</p>
+<p>No.01〜No.49は主講座、No.50〜No.53は別講座を使用する。「部分」は関連する行を合わせて判定することを示す。</p>
 <p>各項目の期待結果を全て満たした場合はOK、一つでも満たさない場合はNG、確認が完了していない場合は未実施とする。備考欄には、NGとなった内容や追加の確認事項がある場合に記載する。</p>
-<p>DBの行は4項目・公開状態・登録日時・更新日時を操作前後で比較する。確認方法は末尾参照。合格率はOK ÷ 判定済み（OK＋NG）。判定済み0件は「－」。通しテスト53件と別途確認6件は独立して集計する。</p>
+<p>操作前後でDBの4項目・公開状態・両日時を照合する（末尾参照）。通常と別途確認を個別に集計し、合計も表示する。合格率はOK ÷（OK＋NG）。判定済み0件は「－」。</p>
+<section class="summary" aria-labelledby="summary-title">
+<h2 id="summary-title">テスト結果サマリー</h2>
+<div class="scroll"><table aria-labelledby="summary-title">
+<thead><tr><th>区分</th><th>総件数</th><th>OK</th><th>NG</th><th>未実施</th><th>合格率</th></tr></thead>
+<tbody>
+<tr id="summary-main"><th scope="row">通常ブラウザ通しテスト</th><td></td><td></td><td></td><td></td><td></td></tr>
+<tr id="summary-extra"><th scope="row">別途確認</th><td></td><td></td><td></td><td></td><td></td></tr>
+</tbody>
+<tfoot><tr id="summary-total"><th scope="row">合計</th><td></td><td></td><td></td><td></td><td></td></tr></tfoot>
+</table></div>
+</section>
 <p class="screen">通しテスト<span id="total"></span>件・別途確認6件。途中でも「PDFで保存」から印刷画面を開けます。送信先で「PDF に保存」を選択してください。</p>
 
 <small id="storage" class="screen">入力はこのブラウザに自動保存されます。NGの場合は実際の動作を備考に記録してください。</small>
@@ -282,6 +325,30 @@ SELECT COUNT(*) AS total_count FROM courses;</pre>
 <p>※ 発見日の正確な記録が残っていないため、修正を含むコミットまたは修正後の動作確認記録に基づき、遅くとも発見されていた日を『以前』として記載しています。</p>
 <p>※ BUG002・BUG003は、機能仕様書とソースコードの照合によって判明した不具合です。</p>
 <p class="resume"><b>2026年12月21日～22日の実施結果</b><br>開発中に確認した上記3件はすべて修正済みです。修正後に実施した通常ブラウザ通しテスト53件および別途確認6件は、全59件が合格しました。</p>
+</section>
+<section class="support" aria-labelledby="support-title">
+<h2 id="support-title">ブラウザ・デバイス対応状況</h2>
+<p><b>2026年12月22日</b>　Windows 11 ／ 一時H2（MySQL互換モード）／ PCブラウザの自動操作・画面表示確認</p>
+<p>Google ChromeとMicrosoft Edgeをそれぞれ独立した一時プロファイルで起動し、DevTools Protocolで画面表示12項目と代表操作12項目を確認しました。</p>
+<p><b>判定基準</b>　○ 確認項目を満たす　△ 軽微な問題や制約があるが主要操作は可能　× 主要操作に支障がある</p>
+<h3 id="browser-title">ブラウザ対応状況</h3>
+<div class="scroll"><table class="browsers" aria-labelledby="browser-title">
+<thead><tr><th>ブラウザ／デバイス</th><th>バージョン</th><th>表示</th><th>機能</th><th>備考</th></tr></thead>
+<tbody>
+<tr><th scope="row">Google Chrome（PC）</th><td>159.0.8154.113</td><td>△</td><td>○</td><td>9種類の画面幅で確認。タブアイコンの取得に失敗。</td></tr>
+<tr><th scope="row">Microsoft Edge（PC）</th><td>159.0.4402.72</td><td>△</td><td>○</td><td>3種類の画面幅で確認。タブアイコンの取得に失敗。</td></tr>
+</tbody></table></div>
+<p>両ブラウザともタブアイコンの取得失敗で表示は△ですが、本文表示と主要操作に支障はありません。機能は代表操作のみを判定し、登録・更新・削除などの確定操作は除きました。</p>
+<h3 id="width-title">レスポンシブ表示確認</h3>
+<div class="scroll"><table aria-labelledby="width-title">
+<thead><tr><th>デバイス区分</th><th>確認した画面幅（px）</th><th>表示</th><th>講座カード</th></tr></thead>
+<tbody>
+<tr><th scope="row">PC</th><td>1440・1366・1024</td><td>○</td><td>3列</td></tr>
+<tr><th scope="row">タブレット</th><td>1023・768・641</td><td>○</td><td>2列</td></tr>
+<tr><th scope="row">スマートフォン</th><td>640・393・360</td><td>○</td><td>1列</td></tr>
+</tbody></table></div>
+<p>PCブラウザの画面幅を変更し、画面内のレイアウトと操作領域を判定しました。スマートフォン・タブレットの実機および未導入のブラウザは検証対象外です。</p>
+<p>Google Chromeは全9種類、Microsoft Edgeは1366px・768px・393pxの3種類で確認しました。狭い画面では管理テーブルの枠内のみ横スクロールできました。</p>
 </section>
 </main>
 <script>
@@ -398,6 +465,13 @@ for(const field of fields){
 function storageError(){
  el('storage').textContent='自動保存が利用できません。PDF保存までこのタブを閉じないでください。';
 }
+function passRate(ok,done){
+ return done?(ok/done*100).toFixed(1)+'%':'－';
+}
+function showSummary(id,{total,ok,ng}){
+ const cells=el(id).cells;
+ [total,ok,ng,total-ok-ng,passRate(ok,ok+ng)].forEach((value,i)=>cells[i+1].textContent=value);
+}
 function summarize(items,prefix){
  const results=items.map(row=>{
   const value=row.querySelector(':checked')?.value || '未実施';
@@ -415,11 +489,15 @@ function summarize(items,prefix){
  output('ok').textContent='OK '+ok;
  output('ng').textContent='NG '+ng;
  output('pending').textContent='未実施 '+(items.length-done);
- output('rate').textContent='合格率 '+(done?(ok/done*100).toFixed(1)+'%':'－');
- return results;
+ output('rate').textContent='合格率 '+passRate(ok,done);
+ return {results,total:items.length,ok,ng};
 }
 function refresh(save){
- const values={results:summarize(rows,''),extraResults:summarize(extraRows,'extra-')};
+ const main=summarize(rows,''),extra=summarize(extraRows,'extra-');
+ showSummary('summary-main',main);
+ showSummary('summary-extra',extra);
+ showSummary('summary-total',{total:main.total+extra.total,ok:main.ok+extra.ok,ng:main.ng+extra.ng});
+ const values={results:main.results,extraResults:extra.results};
  fields.forEach(f=>{
   values[f.id]=f.value;
   f.nextElementSibling.textContent=f.value || (f.tagName==='INPUT'?'未記入':'');
@@ -440,7 +518,8 @@ window.addEventListener('beforeprint',()=>refresh(false));
 const basicFields=fields.filter(f=>f.tagName==='INPUT'||f.id==='automation');
 const caseIds=groups.flatMap(([,items])=>items.map(([number,,,condition])=>({number,condition})));
 const extraIds=extras.map(([id])=>id);
-const format={formatVersion:1,documentName:document.title,specVersion:'1.5',caseCount:53,extraCount:6};
+// 表示タイトルに依存せず、既存バックアップの資料識別子を維持する。
+const format={formatVersion:1,documentName:'KAWATELIER ブラウザ通しテスト仕様書',specVersion:'1.5',caseCount:53,extraCount:6};
 function makeBackup(v,now){
  return {...format,exportedAt:now.toISOString(),
   basic:Object.fromEntries(basicFields.map(f=>[f.id,v[f.id]])),
