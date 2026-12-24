@@ -3,3 +3,14 @@
 
 # Maven build output
 /target/
+
+# Archived test reports and backups
+/docs/test-results/ブラウザ・デバイス対応確認_v1.5_before_cleanup.md
+/docs/test-results/ブラウザ通しテスト_削除前記録_v1.5.md
+/docs/test-results/ブラウザ通しテスト_開始前記録_v1.5.md
+/test-spec_v1.2_backup.html
+/test-spec_v1.5_52cases_backup.html
+/test-spec_v1.5_59cases_before_cleanup.html
+/test-spec_v1.5_before_browser_support.html
+/test-spec_v1.5_before_final_report.html
+/test-spec_v1.5_before_wording_revision.html
