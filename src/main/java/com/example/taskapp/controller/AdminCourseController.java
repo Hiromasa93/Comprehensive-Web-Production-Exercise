@@ -200,6 +200,13 @@ public class AdminCourseController {
                 showPublicationResult(result, bindingResult, model);
                 return "admin/courses/edit";
             }
+        } catch (TransactionException exception) {
+            form.setPublicationStatus(null);
+            model.asMap().remove("publicationStatus");
+            model.addAttribute("loadError", "公開状態の変更結果を確認できませんでした。"
+                    + "講座一覧または編集画面を開き直し、現在の公開状態をご確認ください。"
+                    + "開き直すと未保存の入力は失われます。");
+            return "admin/courses/edit";
         } catch (DataAccessException exception) {
             form.setPublicationStatus((String) model.getAttribute("publicationStatus"));
             model.addAttribute("saveError", "公開状態を変更できませんでした。時間をおいて再試行してください。");

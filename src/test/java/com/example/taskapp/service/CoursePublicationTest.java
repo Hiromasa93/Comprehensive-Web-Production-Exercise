@@ -20,7 +20,11 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.server.ResponseStatusException;
@@ -763,6 +767,166 @@ class CoursePublicationTest {
                 return call.proceed();
             });
             return new CourseService((CourseMapper) factory.getProxy());
+        }
+    }
+
+    enum PublicationFailure {
+        BEGIN, DURING_UPDATE, AFTER_COMMIT, AFTER_COMMIT_AND_READ_FAILURE, DATA_ACCESS
+    }
+
+    static class PublicationFailureProbe {
+        volatile PublicationFailure failure;
+        volatile boolean readsUnavailable;
+        volatile int transactionAttempts;
+        volatile int updateAttempts;
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableTransactionManagement
+    static class PublicationFailureConfig {
+        @Bean PublicationFailureProbe publicationFailureProbe() { return new PublicationFailureProbe(); }
+
+        @Bean DataSourceTransactionManager transactionManager(DataSource dataSource, PublicationFailureProbe probe) {
+            return new DataSourceTransactionManager(dataSource) {
+                @Override protected void doBegin(Object transaction, TransactionDefinition definition) {
+                    probe.transactionAttempts++;
+                    if (probe.failure == PublicationFailure.BEGIN) {
+                        throw new CannotCreateTransactionException("simulated internal begin error");
+                    }
+                    super.doBegin(transaction, definition);
+                }
+
+                @Override protected void doCommit(DefaultTransactionStatus status) {
+                    super.doCommit(status);
+                    if (probe.failure == PublicationFailure.AFTER_COMMIT_AND_READ_FAILURE) {
+                        probe.readsUnavailable = true;
+                    }
+                    if (probe.failure == PublicationFailure.AFTER_COMMIT || probe.readsUnavailable) {
+                        // H2への確定後に例外を伝え、呼び出し元に結果が届かない状況を模擬する。
+                        throw new TransactionSystemException("simulated internal commit error");
+                    }
+                }
+            };
+        }
+
+        @Bean @Primary CourseService publicationFailureService(CourseMapper mapper, PublicationFailureProbe probe) {
+            var factory = new ProxyFactory(mapper);
+            factory.addAdvice((MethodInterceptor) call -> {
+                String method = call.getMethod().getName();
+                if (probe.readsUnavailable && (method.equals("findCourseById") || method.equals("findAllCourses"))) {
+                    throw new CannotGetJdbcConnectionException("simulated internal read error");
+                }
+                if (!method.equals("updatePublicationStatus")) {
+                    return call.proceed();
+                }
+                probe.updateAttempts++;
+                if (probe.failure == PublicationFailure.DATA_ACCESS) {
+                    throw new CannotGetJdbcConnectionException("simulated internal update error");
+                }
+                Object updatedRows = call.proceed();
+                if (probe.failure == PublicationFailure.DURING_UPDATE) {
+                    throw new TransactionSystemException("simulated internal transaction error");
+                }
+                return updatedRows;
+            });
+            return new CourseService((CourseMapper) factory.getProxy());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PublicationFailure.class, names = "DATA_ACCESS", mode = EnumSource.Mode.EXCLUDE)
+    void publishWithUnknownResultRequiresReadOnlyRecheck(PublicationFailure failure) throws Exception {
+        assertUnknownPublicationResult("PUBLIC", failure);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PublicationFailure.class, names = "DATA_ACCESS", mode = EnumSource.Mode.EXCLUDE)
+    void unpublishWithUnknownResultRequiresReadOnlyRecheck(PublicationFailure failure) throws Exception {
+        assertUnknownPublicationResult("PRIVATE", failure);
+    }
+
+    private void assertUnknownPublicationResult(String target, PublicationFailure failure) throws Exception {
+        boolean unpublishing = target.equals("PRIVATE");
+        String initial = unpublishing ? "PUBLIC" : "PRIVATE";
+        jdbc.update("UPDATE courses SET publication_status=?, updated_at=created_at WHERE id=1", initial);
+        var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+
+        try (var web = startWeb(PublicationFailureConfig.class)) {
+            var probe = web.getBean(PublicationFailureProbe.class);
+            probe.failure = failure;
+            String list = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort()
+                    + "/admin/courses";
+            var request = publicationRequest(target, unpublishing);
+            request.put("action", "publication");
+            var client = HttpClient.newHttpClient();
+            var response = post(client, list + "/1", request);
+            assertEquals(200, response.statusCode(), "結果不明時も編集画面で案内する");
+            String page = response.body().replace("\r\n", "\n");
+            assertTrue(page.contains("公開状態の変更結果を確認できませんでした。"));
+            assertTrue(page.contains("現在の公開状態をご確認ください。"));
+            assertTrue(page.contains("現在の公開状態：<span>取得できません</span>"));
+            assertTrue(page.contains("href=\"/admin/courses/1/edit\">再試行</a>"));
+            assertTrue(page.contains("href=\"/admin/courses\">管理側の講座一覧に戻る</a>"));
+            assertFalse(page.contains(">公開する</button>") || page.contains(">非公開にする</button>")
+                    || page.contains("id=\"publication-dialog\"") || page.contains("id=\"delete-course\""));
+            assertFalse(page.contains("講座を公開しました。") || page.contains("講座を非公開にしました。")
+                    || page.contains("公開状態を変更できませんでした。") || page.contains("simulated internal"));
+            if (unpublishing) {
+                assertTrue(page.contains("value=\"入力中Ａ\""));
+                assertTrue(page.matches("(?s).*<textarea[^>]*id=\"summary\"[^>]*>\\s*</textarea>.*"));
+                assertTrue(page.contains("牛革\n定規</textarea>"));
+                assertTrue(page.contains("　途中　</textarea>"));
+            }
+
+            boolean committed = failure == PublicationFailure.AFTER_COMMIT
+                    || failure == PublicationFailure.AFTER_COMMIT_AND_READ_FAILURE;
+            String expectedStatus = committed ? target : initial;
+            var after = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            assertEquals(expectedStatus, after.get("publication_status"));
+            if (committed) {
+                assertNotEquals(before.get("updated_at"), after.get("updated_at"));
+                after.put("publication_status", initial);
+                after.put("updated_at", before.get("updated_at"));
+            }
+            assertEquals(before, after, "内容4項目と登録日時を維持する");
+
+            if (probe.readsUnavailable) {
+                var unavailable = get(client, list + "/1/edit");
+                assertEquals(200, unavailable.statusCode());
+                assertTrue(unavailable.body().contains("講座を取得できませんでした。"));
+                assertFalse(unavailable.body().contains("現在の公開状態：") || unavailable.body().contains("simulated internal"));
+                assertTrue(get(client, list).body().contains("講座一覧を取得できませんでした。"));
+                probe.readsUnavailable = false;
+            }
+            var refreshed = get(client, list + "/1/edit");
+            assertEquals(200, refreshed.statusCode());
+            assertTrue(refreshed.body().contains("現在の公開状態：<span>"
+                    + (expectedStatus.equals("PUBLIC") ? "公開中" : "非公開") + "</span>"));
+            assertTrue(refreshed.body().contains("value=\"講座\""));
+            assertFalse(refreshed.body().contains("入力中Ａ"));
+            assertEquals(1, probe.transactionAttempts);
+            assertEquals(failure == PublicationFailure.BEGIN ? 0 : 1, probe.updateAttempts);
+        }
+    }
+
+    @Test void publicationDataAccessFailureKeepsExistingRetryGuidance() throws Exception {
+        try (var web = startWeb(PublicationFailureConfig.class)) {
+            var probe = web.getBean(PublicationFailureProbe.class);
+            probe.failure = PublicationFailure.DATA_ACCESS;
+            String url = "http://localhost:" + ((WebServerApplicationContext) web).getWebServer().getPort()
+                    + "/admin/courses/1";
+            var request = publicationRequest("PUBLIC", false);
+            request.put("action", "publication");
+            var before = jdbc.queryForMap("SELECT * FROM courses WHERE id=1");
+            var response = post(HttpClient.newHttpClient(), url, request);
+            assertEquals(200, response.statusCode());
+            assertTrue(response.body().contains("公開状態を変更できませんでした。時間をおいて再試行してください。"));
+            assertTrue(response.body().contains("現在の公開状態：<span>非公開</span>"));
+            assertFalse(response.body().contains("公開状態の変更結果を確認できませんでした。")
+                    || response.body().contains("講座を公開しました。") || response.body().contains("simulated internal"));
+            assertEquals(before, jdbc.queryForMap("SELECT * FROM courses WHERE id=1"));
+            assertEquals(1, probe.transactionAttempts);
+            assertEquals(1, probe.updateAttempts);
         }
     }
 
