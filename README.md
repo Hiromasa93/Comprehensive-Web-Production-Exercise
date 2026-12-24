@@ -55,7 +55,12 @@ Spring Boot はこのファイルを properties 形式で読むため、`TASKAPP
 
 VS Code の「Run Java」でも、プロジェクトのルートを作業ディレクトリにしてください。
 JDK は `pom.xml` に合わせて Java 21 を使用します。
-起動後、`http://localhost:8080/courses` または `http://localhost:8080/admin/courses` を開きます。
+
+管理者認証の導入前は、待受アドレスを `127.0.0.1` に限定し、起動したPC内でのみ利用します。外部公開は想定していません。
+
+- [受講者向けトップページ](http://127.0.0.1:8080/)
+- [公開講座一覧](http://127.0.0.1:8080/courses)
+- [管理側講座一覧](http://127.0.0.1:8080/admin/courses)
 
 ### 停止とデータの保存
 
