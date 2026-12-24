@@ -1,2 +1,5 @@
 # Local database credentials
 .env
+
+# Maven build output
+/target/
