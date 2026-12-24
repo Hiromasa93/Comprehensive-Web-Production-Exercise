@@ -10,6 +10,7 @@
     <header th:replace="~{fragments/layout :: header(true)}"></header>
     <main class="site-container site-main admin-courses-list">
         <h1>講座管理</h1>
+        <p class="admin-courses-list__notice" th:if="${registrationMessage != null}" th:text="${registrationMessage}" role="status"></p>
         <p class="admin-courses-list__notice" th:if="${deleteMessage != null}" th:text="${deleteMessage}" role="status">講座を削除しました。</p>
         <p class="admin-courses-list__notice" th:if="${deleteError != null}" th:text="${deleteError}" role="alert">講座を削除できませんでした。</p>
         <p class="admin-courses-list__actions"><a class="admin-courses-list__primary" th:href="@{/admin/courses/new}">新規登録</a></p>

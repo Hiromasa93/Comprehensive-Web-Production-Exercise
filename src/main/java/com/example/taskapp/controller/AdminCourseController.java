@@ -1,11 +1,13 @@
 package com.example.taskapp.controller;
 
 import com.example.taskapp.model.CourseForm;
+import com.example.taskapp.model.CoursePublicationResult;
 import com.example.taskapp.service.CourseService;
 import com.example.taskapp.service.CourseNotFoundException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.TransactionException;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.WebDataBinder;
@@ -72,18 +74,21 @@ public class AdminCourseController {
 
     @PostMapping
     public String saveDraft(@ModelAttribute("courseForm") CourseForm form,
-                            BindingResult bindingResult, Model model) {
+                            BindingResult bindingResult, Model model, RedirectAttributes redirectAttributes) {
         validateDraft(form, bindingResult);
         if (bindingResult.hasErrors()) {
             return "admin/courses/new";
         }
-        form.clearBlankOptionalFields();
         try {
             courseService.saveDraft(form);
+        } catch (TransactionException exception) {
+            model.addAttribute("saveError", "登録結果を確認できませんでした。再登録する前に講座一覧で確認してください。");
+            return "admin/courses/new";
         } catch (DataAccessException exception) {
             model.addAttribute("saveError", "下書きを保存できませんでした。時間をおいて再試行してください。");
             return "admin/courses/new";
         }
+        redirectAttributes.addFlashAttribute("registrationMessage", "下書きを登録しました。");
         return "redirect:/admin/courses";
     }
 
@@ -149,9 +154,11 @@ public class AdminCourseController {
             if (bindingResult.hasErrors()) {
                 return "admin/courses/edit";
             }
-        } catch (DataAccessException exception) {
+        } catch (DataAccessException | TransactionException exception) {
             loadEditContext(id, form, model);
-            model.addAttribute("saveError", "保存できませんでした。時間をおいて再試行してください。");
+            model.addAttribute("saveError", exception instanceof TransactionException
+                    ? "保存結果を確認できませんでした。講座一覧から保存内容を確認してください。"
+                    : "保存できませんでした。時間をおいて再試行してください。");
             return "admin/courses/edit";
         }
         return "redirect:/admin/courses/" + id + "/edit";
@@ -164,25 +171,12 @@ public class AdminCourseController {
         model.addAttribute("courseId", id);
         try {
             var saved = courseService.findCourseForEdit(id);
-            String current = saved.getPublicationStatus();
-            form.setPublicationStatus(current);
             model.addAttribute("savedTitle", saved.getTitle());
-            model.addAttribute("publicationStatus", current);
-            String next = "PRIVATE".equals(current) ? "PUBLIC" : "PRIVATE";
-            if (!next.equals(targetStatus)) {
-                model.addAttribute("saveError", "公開状態を確認し、もう一度操作してください。");
-                return "admin/courses/edit";
+            var check = courseService.validatePublication(saved, targetStatus, form, true);
+            showPublicationResult(check, bindingResult, model);
+            if (check.canProceed()) {
+                model.addAttribute("confirmPublication", true);
             }
-            if ("PUBLIC".equals(next)) {
-                var check = courseService.validatePublication(saved, form, true);
-                check.fieldErrors().forEach((field, message) ->
-                        bindingResult.rejectValue(field, "required", message));
-                if (check.errorMessage() != null) {
-                    model.addAttribute("saveError", check.errorMessage());
-                    return "admin/courses/edit";
-                }
-            }
-            model.addAttribute("confirmPublication", true);
         } catch (DataAccessException exception) {
             model.addAttribute("saveError", "公開状態を取得できませんでした。時間をおいて再試行してください。");
         }
@@ -202,11 +196,8 @@ public class AdminCourseController {
             model.addAttribute("savedTitle", course.getTitle());
             model.addAttribute("publicationStatus", course.getPublicationStatus());
             var result = courseService.changePublicationStatus(id, targetStatus, form);
-            model.addAttribute("publicationStatus", result.publicationStatus());
-            result.fieldErrors().forEach((field, message) ->
-                    bindingResult.rejectValue(field, "required", message));
-            if (result.errorMessage() != null) {
-                model.addAttribute("saveError", result.errorMessage());
+            if (!result.canProceed()) {
+                showPublicationResult(result, bindingResult, model);
                 return "admin/courses/edit";
             }
         } catch (DataAccessException exception) {
@@ -219,9 +210,20 @@ public class AdminCourseController {
         return "redirect:/admin/courses/" + id + "/edit";
     }
 
+    private void showPublicationResult(CoursePublicationResult result, BindingResult errors, Model model) {
+        model.addAttribute("publicationStatus", result.publicationStatus());
+        if (result.alreadyInState()) {
+            model.addAttribute("publicationMessage", "PUBLIC".equals(result.publicationStatus())
+                    ? "この講座は既に公開されています。" : "この講座は既に非公開です。");
+        } else if (result.errorMessage() != null) {
+            result.fieldErrors().forEach((field, message) -> errors.rejectValue(field, "required", message));
+            model.addAttribute("saveError", result.errorMessage());
+        }
+    }
+
     @DeleteMapping("/{id}")
     public String deleteCourse(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        String failure = "講座を削除できませんでした。時間をおいて再試行してください。";
+        String unknown = "削除結果を確認できませんでした。講座一覧で現在の状態を確認してください。";
         try {
             switch (courseService.deleteCourse(id)) {
                 case DELETED -> redirectAttributes.addFlashAttribute("deleteMessage", "講座を削除しました。");
@@ -230,10 +232,14 @@ public class AdminCourseController {
                     redirectAttributes.addFlashAttribute("saveError", "公開中の講座は削除できません。先に非公開にしてください。");
                     return "redirect:/admin/courses/" + id + "/edit";
                 }
-                case FAILED -> redirectAttributes.addFlashAttribute("deleteError", failure);
+                case FAILED -> {
+                    redirectAttributes.addFlashAttribute("saveError", "講座を削除できませんでした。時間をおいて再試行してください。");
+                    return "redirect:/admin/courses/" + id + "/edit";
+                }
+                case UNKNOWN_STATUS -> redirectAttributes.addFlashAttribute("deleteError", unknown);
             }
-        } catch (DataAccessException exception) {
-            redirectAttributes.addFlashAttribute("deleteError", failure);
+        } catch (DataAccessException | TransactionException exception) {
+            redirectAttributes.addFlashAttribute("deleteError", unknown);
         }
         return "redirect:/admin/courses";
     }
